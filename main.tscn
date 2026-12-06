@@ -1,9 +1,13 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://player.gd" id="1_player"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_ground"]
 size = Vector3(30, 0.2, 30)
+
+[sub_resource type="CapsuleMesh" id="PlayerMesh"]
+radius = 0.4
+height = 1.8
 
 [node name="ScriptureAdventure" type="Node3D"]
 
@@ -11,8 +15,11 @@ size = Vector3(30, 0.2, 30)
 mesh = SubResource("BoxMesh_ground")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0)
 script = ExtResource("1_player")
+
+[node name="PlayerBody" type="MeshInstance3D" parent="Player"]
+mesh = SubResource("PlayerMesh")
 
 [node name="Camera3D" type="Camera3D" parent="Player"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 6)
