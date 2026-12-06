@@ -9,6 +9,7 @@ on:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
 
@@ -49,18 +50,19 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          echo "Android SDK: $SDK"
 
       - name: Create debug keystore
         shell: bash
         run: |
           set -e
           mkdir -p "$HOME/.android"
-          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" -noprompt
+          keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" -noprompt
 
       - name: Configure Godot Android editor settings
         shell: bash
+        timeout-minutes: 2
         run: |
+          set -e
           cat > /tmp/configure_android.gd <<'GDSCRIPT'
           extends SceneTree
 
@@ -70,19 +72,20 @@ jobs:
               settings.set_setting("export/android/debug_keystore", OS.get_environment("HOME").path_join(".android/debug.keystore"))
               settings.set_setting("export/android/debug_keystore_user", "androiddebugkey")
               settings.set_setting("export/android/debug_keystore_pass", "android")
-              settings.save()
               quit()
           GDSCRIPT
           godot --headless --editor --path . --script /tmp/configure_android.gd
 
       - name: Import Godot project
         shell: bash
+        timeout-minutes: 3
         run: |
           set -e
           godot --headless --editor --path . --import
 
       - name: Build Android APK
         shell: bash
+        timeout-minutes: 5
         run: |
           set -e
           mkdir -p build
