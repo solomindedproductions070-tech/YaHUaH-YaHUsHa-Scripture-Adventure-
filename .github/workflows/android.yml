@@ -40,7 +40,6 @@ jobs:
 
       - name: Import Godot project
         run: godot --headless --verbose --path . --export-debug "Android" build/ScriptureAdventure.apk
-
       - name: Build Android APK
         shell: bash
         run: |
