@@ -1,68 +1,10 @@
 
-name: Build Scripture Adventure Android APK
-
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
-
-jobs:
-  build-android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: read
-
-    steps:
-      - name: Download project
-        uses: actions/checkout@v4
-
-      - name: Install Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Install Godot 4.4.1
-        shell: bash
-        run: |
-          set -euxo pipefail
-          wget -q https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
-          unzip -q Godot_v4.4.1-stable_linux.x86_64.zip
-          sudo install -m 755 Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
-
-          wget -q https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
-          unzip -q Godot_v4.4.1-stable_export_templates.tpz
-          cp -r templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
-
-          godot --version
-
-      - name: Install Android SDK
-        shell: bash
-        run: |
-          set -euxo pipefail
-          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          test -d "$SDK"
-
-          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0" \
-            "platforms;android-34" \
-            "build-tools;34.0.0"
-
       - name: Configure debug signing and Godot SDK paths
         shell: bash
+        timeout-minutes: 2
         run: |
           set -euxo pipefail
-
           mkdir -p "$HOME/.android"
-
           if [ ! -f "$HOME/.android/debug.keystore" ]; then
             keytool -genkeypair \
               -keystore "$HOME/.android/debug.keystore" \
@@ -76,68 +18,14 @@ jobs:
               -noprompt
           fi
 
-          cat > /tmp/configure_android.gd <<'GDSCRIPT'
-          extends SceneTree
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
 
-          func _initialize() -> void:
-              var settings := EditorInterface.get_editor_settings()
-
-              settings.set_setting(
-                  "export/android/android_sdk_path",
-                  OS.get_environment("ANDROID_HOME")
-              )
-
-              settings.set_setting(
-                  "export/android/java_sdk_path",
-                  OS.get_environment("JAVA_HOME")
-              )
-
-              settings.set_setting(
-                  "export/android/debug_keystore",
-                  OS.get_environment("HOME").path_join(".android/debug.keystore")
-              )
-
-              settings.set_setting(
-                  "export/android/debug_keystore_user",
-                  "androiddebugkey"
-              )
-
-              settings.set_setting(
-                  "export/android/debug_keystore_pass",
-                  "android"
-              )
-
-              settings.save()
-              print("Android SDK: ", settings.get_setting("export/android/android_sdk_path"))
-              print("Java SDK: ", settings.get_setting("export/android/java_sdk_path"))
-              quit()
-          GDSCRIPT
-
-          godot --headless --editor --path . --script /tmp/configure_android.gd
-          test -f "$HOME/.android/debug.keystore"
-
-      - name: Import Godot project
-        shell: bash
-        run: |
-          godot --headless --editor --path . --import
-
-      - name: Build Android APK
-        shell: bash
-        run: |
-          set -euxo pipefail
-          mkdir -p build
-
-          godot --headless --editor --verbose \
-            --path . \
-            --export-debug "Android" \
-            build/ScriptureAdventure.apk
-
-          test -s build/ScriptureAdventure.apk
-          ls -lh build/ScriptureAdventure.apk
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ScriptureAdventure-Android-APK
-          path: build/ScriptureAdventure.apk
-          if-no-files-found: error
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
