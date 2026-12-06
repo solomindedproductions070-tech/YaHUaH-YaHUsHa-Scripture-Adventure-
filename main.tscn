@@ -1,6 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://player.gd" id="1_player"]
+[ext_resource type="Script" path="res://touch_controls.gd" id="2_touch"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_ground"]
 size = Vector3(30, 0.2, 30)
@@ -27,7 +28,7 @@ mesh = SubResource("BoxMesh_ground")
 shape = SubResource("GroundShape")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0)
+position = Vector3(0, 1, 0)
 script = ExtResource("1_player")
 
 [node name="PlayerBody" type="MeshInstance3D" parent="Player"]
@@ -37,8 +38,13 @@ mesh = SubResource("PlayerMesh")
 shape = SubResource("PlayerShape")
 
 [node name="Camera3D" type="Camera3D" parent="Player"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 6)
+position = Vector3(0, 3, 6)
 current = true
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-45, -30, 0)
+
+[node name="TouchLayer" type="CanvasLayer" parent="."]
+
+[node name="TouchControls" type="Control" parent="TouchLayer"]
+script = ExtResource("2_touch")
