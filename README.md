@@ -1,1 +1,0 @@
-# YaHUaH-YaHUsHa-Scripture-Adventure-
