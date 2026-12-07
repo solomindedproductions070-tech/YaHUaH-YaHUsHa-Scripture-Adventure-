@@ -203,6 +203,10 @@ func _make_ui() -> void:
     chapter_one_button.pressed.connect(_change_chapter.bind(1))
     stack.add_child(chapter_one_button)
     chapter_one_button.visible = chapter == 2
+    var experience := _button("Beleef Barashyt 2:15")
+    experience.pressed.connect(_open_verse_experience)
+    experience.visible = chapter == 2
+    stack.add_child(experience)
     _make_journal()
     _make_quiz()
     _make_review()
@@ -802,3 +806,22 @@ func _reset_chapter() -> void:
     if FileAccess.file_exists(path):
         DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
     get_tree().reload_current_scene()
+
+
+# Optional verse scene. Existing campaign data stays intact.
+func _open_verse_experience() -> void:
+    if changing_chapter or quiz_open or journal.visible:
+        return
+    var path := "res://v11_verse.tscn"
+    if not ResourceLoader.exists(path):
+        message.text = "De nieuwe spelscène ontbreekt."
+        return
+    var scene := load(path) as PackedScene
+    if scene == null:
+        message.text = "De nieuwe spelscène kon niet laden."
+        return
+    _save_progress()
+    _stop_narration()
+    var result := get_tree().change_scene_to_packed(scene)
+    if result != OK:
+        message.text = "De nieuwe spelscène kon niet openen."
