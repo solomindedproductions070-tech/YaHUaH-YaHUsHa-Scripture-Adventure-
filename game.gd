@@ -29,6 +29,11 @@ var journal: PanelContainer
 var journal_text: RichTextLabel
 var journal_buttons: Array[Button] = []
 var voice: AudioStreamPlayer
+var narration_choice: OptionButton
+var narration_ids: PackedStringArray = []
+var narration_status: Label
+var narration_mode := 0
+var narration_config := "user://voice_v5.cfg"
 var quiz: PanelContainer
 var quiz_result: Label
 var quiz_open := false
@@ -132,14 +137,19 @@ func _make_journal() -> void:
     journal = PanelContainer.new()
     journal.add_theme_stylebox_override("panel",_panel_style(Color("1c1429"),GOLD))
     layer.add_child(journal)
+    var scroller := ScrollContainer.new()
+    scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    journal.add_child(scroller)
     var stack := VBoxContainer.new()
-    journal.add_child(stack)
+    stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroller.add_child(stack)
     var title := Label.new()
     title.text = "TORAH  |  Verzamelde Schriftrollen"
     title.add_theme_font_size_override("font_size",22)
     title.add_theme_color_override("font_color",GOLD)
     stack.add_child(title)
     journal_text = RichTextLabel.new()
+    journal_text.custom_minimum_size.y = 145
     journal_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
     journal_text.add_theme_font_size_override("normal_font_size",16)
     stack.add_child(journal_text)
@@ -151,6 +161,26 @@ func _make_journal() -> void:
         b.pressed.connect(_play_scroll.bind(i))
         row.add_child(b)
         journal_buttons.append(b)
+    narration_choice = OptionButton.new()
+    narration_choice.fit_to_longest_item = false
+    narration_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    narration_choice.add_item("Automatisch: Nederlandse telefoonstem")
+    narration_choice.add_item("Originele offline audio")
+    narration_choice.add_item("Geen gesproken audio")
+    narration_choice.item_selected.connect(_choose_narration)
+    stack.add_child(narration_choice)
+    narration_status = Label.new()
+    narration_status.add_theme_font_size_override("font_size",13)
+    narration_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    narration_status.text = "Stem kiezen of offline luisteren"
+    stack.add_child(narration_status)
+    var cfg := ConfigFile.new()
+    if cfg.load(narration_config)==OK:
+        narration_mode = clampi(int(cfg.get_value("voice","mode",0)),0,2)
+    narration_choice.select(narration_mode)
+    var stop := _button("Stop audio")
+    stop.pressed.connect(_stop_narration)
+    stack.add_child(stop)
     var close := _button("Sluiten")
     close.pressed.connect(_close_journal)
     stack.add_child(close)
@@ -199,6 +229,7 @@ func _open_journal() -> void:
     if quiz_open:
         return
     _refresh_journal()
+    _refresh_voice_choices()
     journal.show()
     player.set("controls_locked",true)
 
@@ -213,9 +244,72 @@ func _refresh_journal() -> void:
         journal_buttons[i].disabled = not found.has(i)
         journal_text.add_text((PASSAGES[i] if found.has(i) else "Schriftrol %d — Nog te ontdekken"%(i+1))+"\n\n")
 
+func _refresh_voice_choices() -> void:
+    if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+        narration_status.text = "Geen systeemstem beschikbaar; offline audio blijft mogelijk."
+        return
+    var chosen_id := ""
+    if narration_mode>=3 and narration_mode-3<narration_ids.size():
+        chosen_id = narration_ids[narration_mode-3]
+    narration_ids = DisplayServer.tts_get_voices_for_language("nl")
+    while narration_choice.item_count>3:
+        narration_choice.remove_item(3)
+    var names: Dictionary = {}
+    for entry in DisplayServer.tts_get_voices():
+        var info: Dictionary = entry
+        names[str(info.get("id",""))] = str(info.get("name",""))
+    for i in range(narration_ids.size()):
+        var voice_id := narration_ids[i]
+        var voice_name := str(names.get(voice_id,voice_id))
+        if voice_name.is_empty():
+            voice_name = voice_id
+        narration_choice.add_item("NL: " + voice_name)
+    if not chosen_id.is_empty():
+        var idx := narration_ids.find(chosen_id)
+        narration_mode = idx+3 if idx>=0 else 0
+    narration_choice.select(clampi(narration_mode,0,narration_choice.item_count-1))
+    narration_status.text = "%d Nederlandse stemmen gevonden" % narration_ids.size() if not narration_ids.is_empty() else "Installeer een Nederlandse TTS-stem in Android."
+
+func _choose_narration(index: int) -> void:
+    narration_mode = index
+    _stop_narration()
+    var cfg := ConfigFile.new()
+    cfg.set_value("voice","mode",index if index<3 else 0)
+    cfg.save(narration_config)
+
+func _stop_narration() -> void:
+    if is_instance_valid(voice):
+        voice.stop()
+    if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+        DisplayServer.tts_stop()
+
+func _exit_tree() -> void:
+    _stop_narration()
+
 func _play_scroll(i: int) -> void:
     if not found.has(i):
         return
+    _stop_narration()
+    if narration_mode==2:
+        return
+    # Prefer individually recorded narration files if the owner adds them later.
+    if narration_mode!=1:
+        var recorded_path := "res://voice_%d.ogg" % (i+1)
+        if ResourceLoader.exists(recorded_path):
+            var recording := load(recorded_path) as AudioStream
+            if recording!=null:
+                voice.stream = recording
+                voice.play()
+                return
+        if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+            if narration_ids.is_empty():
+                _refresh_voice_choices()
+            if not narration_ids.is_empty():
+                var index := clampi(narration_mode-3,0,narration_ids.size()-1)
+                var spoken: String = str(PASSAGES[i]).get_slice(" — ",1)
+                DisplayServer.tts_speak(spoken,narration_ids[index],90,1.0,0.94,i,true)
+                return
+    # Always retain the working bundled narration as a fallback.
     var path := "res://scroll_%d.ogg" % (i+1)
     if not ResourceLoader.exists(path):
         path = "res://audio/scroll_%d.ogg" % (i+1)
@@ -316,6 +410,7 @@ func _make_world() -> void:
         var block := _box(gate,Vector3(cos(a)*1.65,3.48+sin(a)*1.65,0),Vector3(0.65,0.52,0.77),stone if j!=5 else gold)
         block.rotation.z = a
     _box(gate,Vector3(0,0.06,0),Vector3(2.4,0.12,1.15),stone)
+    _decorate_gate()
     var light_mat := _mat(Color("ffe3a2"),0,0.4)
     light_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
     light_mat.albedo_color = Color(1.0,0.89,0.64,0.24)
@@ -329,6 +424,30 @@ func _make_world() -> void:
     collision.position.y = 1.8
     barrier.add_child(collision)
     gate.add_child(barrier)
+
+func _decorate_gate() -> void:
+    var dark_gold := _mat(Color("967139"),0.40,0.38)
+    var ivory := _mat(Color("e3cda4"),0.0,0.72)
+    for side in [-1.0,1.0]:
+        var x: float = side*1.65
+        for y in [0.59,0.74,3.15,3.30]:
+            _cylinder(gate,Vector3(x,y,0),0.42,0.06,dark_gold)
+        for face in [-1.0,1.0]:
+            for k in range(5):
+                var lozenge := _box(gate,Vector3(x,0.99+float(k)*0.43,face*0.365),Vector3(0.14,0.14,0.06),gold)
+                lozenge.rotation.z = PI*0.25
+    for j in range(19):
+        var a := float(j)*PI/18.0
+        var jewel := _box(gate,Vector3(cos(a)*1.88,3.48+sin(a)*1.88,0.40),Vector3(0.11,0.13,0.09),dark_gold if j%2==0 else ivory)
+        jewel.rotation.z = a
+    var plaque := Label3D.new()
+    plaque.text = "BARASHYT"
+    plaque.font_size = 70
+    plaque.pixel_size = 0.005
+    plaque.modulate = Color("fff0b5")
+    plaque.outline_size = 8
+    plaque.position = Vector3(0,4.52,0.46)
+    gate.add_child(plaque)
 
 func _refresh_ui() -> void:
     collected = found.size()

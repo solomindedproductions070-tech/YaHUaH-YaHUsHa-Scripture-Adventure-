@@ -6,7 +6,7 @@ extends CharacterBody3D
 var visual: Node3D
 var camera_yaw := 0.0
 var camera_pitch := -0.15
-var camera_distance := 3.8
+var camera_distance := 3.45
 var shield_active := false
 var shield_mesh: MeshInstance3D
 var shield_rings: Array[MeshInstance3D] = []
@@ -22,7 +22,7 @@ func _ready() -> void:
     add_child(visual)
     var camera := get_node_or_null("Camera3D") as Camera3D
     if camera:
-        camera.fov = 68.0
+        camera.fov = 70.0
         camera.far = 150.0
     shield_mesh = MeshInstance3D.new()
     var sphere := SphereMesh.new()
@@ -88,7 +88,7 @@ func activate_shield() -> void:
 func _physics_process(delta: float) -> void:
     var camera := get_node_or_null("Camera3D") as Camera3D
     if camera:
-        var target := Vector3(sin(camera_yaw)*camera_distance,1.7+sin(camera_pitch)*2.1,cos(camera_yaw)*camera_distance)
+        var target := Vector3(sin(camera_yaw)*camera_distance,1.65+sin(camera_pitch)*2.1,cos(camera_yaw)*camera_distance)
         var focus := global_position+Vector3(0,0.38,0)
         var query := PhysicsRayQueryParameters3D.create(focus,global_position+target)
         query.exclude = [get_rid()]

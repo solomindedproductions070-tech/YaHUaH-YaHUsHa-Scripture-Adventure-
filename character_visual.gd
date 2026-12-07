@@ -5,6 +5,8 @@ var right_leg: Node3D
 var left_arm: Node3D
 var right_arm: Node3D
 var motion_time := 0.0
+var elbows: Array[Node3D] = []
+var knees: Array[Node3D] = []
 var materials: Dictionary = {}
 var fringes: Array[Node3D] = []
 var head: Node3D
@@ -16,14 +18,13 @@ const HAIR := Color("21191b")
 
 func _ready() -> void:
     # Fitted torso, layered fabric panels and tapered hem.
-    _shape(self,"Body",Vector3(0,0.12,0),Vector3(0.52,0.72,0.34),ROBE)
     _robe_mesh()
     _taper(self,"Belt",Vector3(0,-0.13,0),0.29,0.31,0.10,GOLD,Vector3(1,1,0.70))
     _box(self,"Belt clasp",Vector3(0,-0.13,-0.218),Vector3(0.14,0.12,0.038),Color("f4d18a"))
     _shape(self,"Collar",Vector3(0,0.42,0),Vector3(0.35,0.08,0.30),GOLD)
     _shape(self,"Neck",Vector3(0,0.47,0),Vector3(0.18,0.22,0.17),SKIN)
     head = _joint(Vector3(0,0.055,0))
-    head.scale = Vector3(0.79,0.87,0.81)
+    head.scale = Vector3(0.77,0.84,0.79)
     _shape(head,"Head",Vector3(0,0.69,0),Vector3(0.42,0.49,0.40),SKIN)
     _shape(head,"Jaw",Vector3(0,0.56,-0.023),Vector3(0.32,0.24,0.32),SKIN)
     _shape(head,"Hair base",Vector3(0,0.86,0.022),Vector3(0.43,0.20,0.40),HAIR)
@@ -44,19 +45,29 @@ func _ready() -> void:
     left_arm = _joint(Vector3(-0.30,0.30,0))
     right_arm = _joint(Vector3(0.30,0.30,0))
     for arm in [left_arm,right_arm]:
-        _shape(arm,"Shoulder",Vector3(0,-0.055,0),Vector3(0.19,0.25,0.23),ROBE)
-        _taper(arm,"Sleeve",Vector3(0,-0.21,0),0.095,0.078,0.30,ROBE,Vector3.ONE)
-        _taper(arm,"Cuff",Vector3(0,-0.36,0),0.087,0.087,0.062,GOLD,Vector3.ONE)
-        _shape(arm,"Hand",Vector3(0,-0.44,0),Vector3(0.13,0.17,0.12),SKIN)
-        _shape(arm,"Thumb",Vector3(-0.055,-0.42,-0.024),Vector3(0.055,0.10,0.045),SKIN,10,6)
+        _limb(arm,"Tailored upper sleeve",Vector3(0,-0.01,0),Vector3(0,-0.235,0),0.112,0.078,ROBE)
+        var elbow := Node3D.new()
+        elbow.position = Vector3(0,-0.235,0)
+        arm.add_child(elbow)
+        elbows.append(elbow)
+        _shape(elbow,"Cloth elbow",Vector3.ZERO,Vector3(0.15,0.15,0.15),ROBE)
+        _limb(elbow,"Forearm sleeve",Vector3.ZERO,Vector3(0,-0.14,0),0.077,0.065,ROBE)
+        _taper(elbow,"Gold cuff",Vector3(0,-0.14,0),0.076,0.075,0.052,GOLD,Vector3.ONE)
+        _shape(elbow,"Hand",Vector3(0,-0.22,0),Vector3(0.115,0.16,0.10),SKIN)
+        _shape(elbow,"Thumb",Vector3(-0.043,-0.195,-0.022),Vector3(0.045,0.081,0.041),SKIN,10,6)
     left_leg = _joint(Vector3(-0.14,-0.43,0))
     right_leg = _joint(Vector3(0.14,-0.43,0))
     for leg in [left_leg,right_leg]:
-        _shape(leg,"Linen",Vector3(0,-0.13,0),Vector3(0.19,0.34,0.20),Color("d8c29a"))
-        _shape(leg,"Ankle",Vector3(0,-0.31,0),Vector3(0.13,0.19,0.14),SKIN)
-        _shape(leg,"Sandal",Vector3(0,-0.41,-0.055),Vector3(0.20,0.10,0.33),Color("503225"))
+        _limb(leg,"Linen trousers",Vector3.ZERO,Vector3(0,-0.23,0),0.093,0.075,Color("d8c29a"))
+        var knee := Node3D.new()
+        knee.position = Vector3(0,-0.23,0)
+        leg.add_child(knee)
+        knees.append(knee)
+        _shape(knee,"Linen knee",Vector3.ZERO,Vector3(0.15,0.15,0.15),Color("d8c29a"))
+        _limb(knee,"Lower leg",Vector3.ZERO,Vector3(0,-0.16,0),0.072,0.053,SKIN)
+        _shape(knee,"Sandal",Vector3(0,-0.18,-0.055),Vector3(0.19,0.09,0.32),Color("503225"))
         for z in [-0.12,0.02]:
-            _box(leg,"Sandal strap",Vector3(0,-0.38,z),Vector3(0.19,0.027,0.045),GOLD)
+            _box(knee,"Sandal strap",Vector3(0,-0.148,z),Vector3(0.18,0.024,0.044),GOLD)
     # One bundle on each of four corners, each with a separate blue strand.
     for x in [-1.0,1.0]:
         for z in [-1.0,1.0]:
@@ -80,7 +91,7 @@ func _ready() -> void:
 func _robe_mesh() -> void:
     var st := SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var profiles := [Vector3(0.36,0.20,0.14),Vector3(0.17,0.26,0.17),Vector3(-0.13,0.28,0.19),Vector3(-0.30,0.32,0.21),Vector3(-0.57,0.36,0.24)]
+    var profiles := [Vector3(0.43,0.115,0.105),Vector3(0.40,0.19,0.135),Vector3(0.32,0.275,0.15),Vector3(0.16,0.255,0.165),Vector3(0.01,0.235,0.155),Vector3(-0.13,0.27,0.18),Vector3(-0.22,0.29,0.20),Vector3(-0.36,0.32,0.22),Vector3(-0.48,0.34,0.23),Vector3(-0.57,0.36,0.24)]
     var points: Array[Vector3] = []
     var uvs: Array[Vector2] = []
     const SEGMENTS := 40
@@ -88,7 +99,7 @@ func _robe_mesh() -> void:
         var profile: Vector3 = profiles[row]
         for j in range(SEGMENTS+1):
             var a := float(j)*TAU/float(SEGMENTS)
-            var fold := 1.0+0.035*sin(a*12.0+float(row)*0.6)*(0.4+float(row)*0.2)
+            var fold := 1.0+0.022*sin(a*12.0+float(row)*0.25)*(0.5+float(row)*0.12)
             points.append(Vector3(cos(a)*profile.y*fold,profile.x,sin(a)*profile.z*fold))
             uvs.append(Vector2(float(j)/float(SEGMENTS),float(row)/float(profiles.size()-1)))
     for row in range(profiles.size()-1):
@@ -97,6 +108,7 @@ func _robe_mesh() -> void:
             for idx in [k,k+1,k+SEGMENTS+1,k+1,k+SEGMENTS+2,k+SEGMENTS+1]:
                 st.set_uv(uvs[idx])
                 st.add_vertex(points[idx])
+    st.index()
     st.generate_normals()
     var cloth := ShaderMaterial.new()
     var sh := Shader.new()
@@ -124,6 +136,10 @@ func animate_walk(delta: float,movement: float,airborne: bool=false) -> void:
         right_leg.rotation.x = 0.22
         left_arm.rotation.x = -0.38
         right_arm.rotation.x = -0.28
+    for i in range(elbows.size()):
+        var swing := sin(motion_time+float(i)*PI)
+        elbows[i].rotation.x = lerpf(elbows[i].rotation.x,-0.12-0.48*maxf(0.0,swing)*movement, minf(delta*13.0,1.0))
+        knees[i].rotation.x = lerpf(knees[i].rotation.x,0.42 if airborne else maxf(0.0,-swing)*0.75*movement,minf(delta*15.0,1.0))
     position.y = 0.0 if airborne else sin(motion_time*2.0)*0.024*movement
     head.rotation.z = sin(motion_time)*0.018*movement
     for i in range(fringes.size()):
@@ -175,3 +191,13 @@ func _taper(parent: Node3D,n: String,p: Vector3,r1: float,r2: float,h: float,c: 
     mesh.height = h
     mesh.radial_segments = 20
     _attach(parent,n,p,mesh,c).scale = s
+
+func _limb(parent: Node3D,part_name: String,a: Vector3,b: Vector3,r1: float,r2: float,c: Color) -> void:
+    var mesh := CylinderMesh.new()
+    mesh.top_radius = r1
+    mesh.bottom_radius = r2
+    mesh.height = a.distance_to(b)
+    mesh.radial_segments = 24
+    mesh.rings = 4
+    var item := _attach(parent,part_name,(a+b)*0.5,mesh,c)
+    item.quaternion = Quaternion(Vector3.UP,(a-b).normalized())

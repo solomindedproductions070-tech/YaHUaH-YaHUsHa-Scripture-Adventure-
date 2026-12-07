@@ -5,24 +5,43 @@ var butterflies: Array[Node3D] = []
 var elapsed := 0.0
 var rng := RandomNumberGenerator.new()
 var mats: Dictionary = {}
+var cliff_material: StandardMaterial3D
+var bark_material: StandardMaterial3D
+var water_flow: MeshInstance3D
+var foam: Array[Node3D] = []
 
 func _ready() -> void:
     rng.seed = 24819
+    cliff_material = _mat(Color("b5a68b"))
+    if ResourceLoader.exists("res://v5_stone.png"):
+        cliff_material.albedo_texture = load("res://v5_stone.png") as Texture2D
+    cliff_material.uv1_scale = Vector3(1.7,1.7,1.7)
+    cliff_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    bark_material = _mat(Color("bca58b"))
+    if ResourceLoader.exists("res://v5_bark.png"):
+        bark_material.albedo_texture = load("res://v5_bark.png") as Texture2D
+    bark_material.uv1_scale = Vector3(2.0,1.0,1.0)
     var env_root := get_parent().get_node_or_null("GardenEnvironment")
     if env_root:
         for child in env_root.get_children():
             if child is WorldEnvironment and child.environment:
-                child.environment.fog_density = 0.0048
-                child.environment.ambient_light_energy = 0.56
+                child.environment.fog_density = 0.0038
+                child.environment.ambient_light_energy = 0.51
                 child.environment.fog_light_color = Color("aac6d5")
             elif child is MeshInstance3D:
-                _add_trunk_collision(child as MeshInstance3D)
+                var existing := child as MeshInstance3D
+                _add_trunk_collision(existing)
+                var trunk := existing.mesh as CylinderMesh
+                if trunk!=null and trunk.height>0.6 and trunk.bottom_radius>0.07:
+                    existing.material_override = bark_material
     var sun := get_parent().get_node_or_null("Sun") as DirectionalLight3D
     if sun:
-        sun.light_energy = 1.04
+        sun.light_energy = 1.10
+        sun.rotation_degrees = Vector3(-37,-34,0)
         sun.light_color = Color("ffecd0")
     _flowers()
     _spring()
+    _landmarks()
     _fruit()
     for i in range(5):
         birds.append(_winged(false,i))
@@ -113,27 +132,102 @@ func _flowers() -> void:
     mesh.rings = 4
     _batch(mesh,transforms,colors)
 
+# Original weathered geometry: a rocky waterfall visible from the path, with textured
+# cliffs, a continuous water sheet, a pool and moving surface foam.
 func _spring() -> void:
-    var origin := Vector3(10.3,0,-8.4)
-    for i in range(10):
-        var a := float(i)*PI/9.0
-        var rock := _sphere(self,origin+Vector3(cos(a)*1.25,0.35+sin(a)*0.45,sin(a)*0.65),Vector3(0.95,1.05,0.85),_mat(Color("817c69").lerp(Color("a7a48a"),rng.randf())))
-        rock.rotation.y = a
+    var origin := Vector3(8.7,0,-9.6)
+    for i in range(11):
+        var a := float(i)*PI/10.0
+        var p := origin+Vector3(cos(a)*2.65,0.70+sin(a)*0.70,-0.65-sin(a)*0.50)
+        _weathered_rock(p,Vector3(rng.randf_range(0.9,1.5),rng.randf_range(1.3,2.1),rng.randf_range(0.65,1.1)),float(i))
+    for i in range(6):
+        var p := origin+Vector3((float(i)-2.5)*0.72,2.1+sin(float(i))*0.22,-0.92)
+        _weathered_rock(p,Vector3(1.35,1.75,1.25),float(i)+19.0)
     var shader := Shader.new()
     shader.code = """shader_type spatial;
-varying vec3 wp;
-void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
-void fragment(){float s=sin(wp.x*41.0+sin(wp.y*9.0+TIME*4.0)*2.0);float f=pow(max(0.0,sin(wp.y*25.0+TIME*8.0+wp.x*6.0)),5.0);ALBEDO=mix(vec3(0.12,0.42,0.48),vec3(0.79,0.91,0.94),clamp(s*0.22+f*0.6+0.28,0.0,1.0));ROUGHNESS=0.36;}
+render_mode cull_disabled;
+void fragment(){float v=UV.y*6.0-TIME*1.9;float streak=sin(UV.x*128.0+sin(v*3.0)*2.0);float ribbon=sin(UV.x*35.0+v*0.9);float foam=pow(max(0.0,sin(v*12.0+UV.x*25.0)),6.0);vec3 deep=vec3(0.06,0.26,0.31);vec3 whitewater=vec3(0.80,0.94,0.94);float f=clamp(0.42+streak*0.22+ribbon*0.14+foam*0.34+smoothstep(0.78,1.0,UV.y)*0.20,0.0,1.0);ALBEDO=mix(deep,whitewater,f);ROUGHNESS=0.28;SPECULAR=0.6;}
 """
     var water := ShaderMaterial.new()
     water.shader = shader
-    _box(origin+Vector3(-0.25,0.65,-0.36),Vector3(0.65,1.2,0.075),water)
-    for i in range(12):
-        var a := float(i)*TAU/12.0
-        var p := Vector3(8+cos(a)*1.9,0.12,-7+sin(a)*1.3)
+    var sheet := QuadMesh.new()
+    sheet.size = Vector2(1.24,2.64)
+    water_flow = _mesh(self,sheet,origin+Vector3(-0.15,1.35,-0.17),water)
+    water_flow.rotation.x = -0.07
+    var pool := _sphere(self,Vector3(8.35,0.105,-8.60),Vector3(2.4,0.05,2.0),_mat(Color("326c70")))
+    pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    for i in range(16):
+        var a := float(i)*TAU/16.0
+        var p := Vector3(8+cos(a)*1.8,0.13,-7+sin(a)*1.26)
         _sphere(self,p,Vector3(0.30,0.038,0.23),_mat(Color("568a44")))
         if i%3==0:
             _sphere(self,p+Vector3(0,0.065,0),Vector3(0.15,0.10,0.15),_mat(Color("d48fbf")))
+    for i in range(9):
+        var ring := TorusMesh.new()
+        ring.inner_radius = 0.17
+        ring.outer_radius = 0.20
+        ring.rings = 8
+        ring.ring_segments = 24
+        var mat := _mat(Color("c7e0d9"))
+        var n := _mesh(self,ring,Vector3(8.55,0.155,-8.95),mat)
+        n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        foam.append(n)
+
+func _weathered_rock(p: Vector3,s: Vector3,phase: float) -> void:
+    # Distorted latitude mesh with shared vertices and UVs, no imported stock models.
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var verts: Array[Vector3] = []
+    var uv: Array[Vector2] = []
+    const LAT := 10
+    const LON := 16
+    for j in range(LAT+1):
+        var v := float(j)/float(LAT)
+        var phi := PI*v
+        for k in range(LON+1):
+            var u := float(k)/float(LON)
+            var a := TAU*u
+            var r := 1.0+0.12*sin(a*3.0+phi*2.0+phase)+0.08*cos(a*5.0-phi*3.0+phase)
+            var q := Vector3(sin(phi)*cos(a),cos(phi),sin(phi)*sin(a))
+            verts.append(q*r*0.5*s)
+            uv.append(Vector2(u,v))
+    for j in range(LAT):
+        for k in range(LON):
+            var i := j*(LON+1)+k
+            for index in [i,i+LON+1,i+1,i+1,i+LON+1,i+LON+2]:
+                st.set_uv(uv[index])
+                st.add_vertex(verts[index])
+    st.index()
+    st.generate_normals()
+    var rock := _mesh(self,st.commit(),p,cliff_material)
+    rock.rotation.y = phase*0.9
+
+func _landmarks() -> void:
+    # Asymmetric boulders and dense fern beds create depth at the sides of the route.
+    for i in range(19):
+        var side := -1.0 if i%2==0 else 1.0
+        var p := Vector3(side*rng.randf_range(10.0,15.3),0.55,rng.randf_range(-12.0,11.0))
+        if p.distance_to(Vector3(8.7,0,-9.6))<3.6:
+            continue
+        _weathered_rock(p,Vector3(rng.randf_range(0.7,2.2),rng.randf_range(1.0,2.6),rng.randf_range(0.8,1.8)),float(i)+30.0)
+    var tr: Array[Transform3D] = []
+    var co: Array[Color] = []
+    for i in range(36):
+        var side := -1.0 if i%2==0 else 1.0
+        var p := Vector3(side*rng.randf_range(3.0,8.0),0,rng.randf_range(-11,11))
+        if p.distance_to(Vector3(8,0,-7))<3.4:
+            continue
+        for j in range(7):
+            var a := float(j)*TAU/7.0+rng.randf_range(-0.16,0.16)
+            for k in range(4):
+                var d := float(k)*0.10+0.13
+                var b := Basis.from_euler(Vector3(0,-a,0.48-float(k)*0.12))*Basis.from_scale(Vector3(0.29-float(k)*0.04,0.045,0.12-float(k)*0.014))
+                tr.append(Transform3D(b,p+Vector3(cos(a)*d,0.12+float(k)*0.065,sin(a)*d)))
+                co.append(Color("456c2b").lerp(Color("8db74b"),rng.randf()))
+    var leaf := SphereMesh.new()
+    leaf.radial_segments = 8
+    leaf.rings = 4
+    _batch(leaf,tr,co)
 
 func _fruit() -> void:
     # Fruit on original nearby trees, grouped as small, visible clusters.
@@ -172,6 +266,10 @@ func _winged(small: bool,i: int) -> Node3D:
 
 func _process(delta: float) -> void:
     elapsed += delta
+    for i in range(foam.size()):
+        var phase := fposmod(elapsed*0.67+float(i)/float(foam.size()),1.0)
+        foam[i].scale = Vector3(0.4+phase*2.5,0.25,0.4+phase*2.5)
+        foam[i].position = Vector3(8.55,0.155,-8.95+phase*1.1)
     for i in range(birds.size()):
         var bird := birds[i]
         var a := elapsed*0.26+float(bird.get_meta("phase"))
