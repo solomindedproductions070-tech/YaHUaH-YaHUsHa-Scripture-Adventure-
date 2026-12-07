@@ -6,16 +6,19 @@ extends CharacterBody3D
 var visual: Node3D
 var camera_yaw := 0.0
 var camera_pitch := -0.20
-var camera_distance := 7.0
+var camera_distance := 4.7
 var shield_active := false
 var shield_mesh: MeshInstance3D
-
 
 func _ready() -> void:
     visual = Node3D.new()
     visual.name = "CharacterVisual"
     visual.set_script(load("res://character_visual.gd"))
     add_child(visual)
+    var camera := get_node_or_null("Camera3D") as Camera3D
+    if camera:
+        camera.fov = 64.0
+        camera.far = 150.0
     shield_mesh = MeshInstance3D.new()
     var sphere := SphereMesh.new()
     sphere.radius = 1.25
@@ -45,9 +48,9 @@ func activate_shield() -> void:
 func _physics_process(delta: float) -> void:
     var camera := get_node_or_null("Camera3D") as Camera3D
     if camera:
-        camera.position = Vector3(sin(camera_yaw) * camera_distance, 3.2 + sin(camera_pitch) * 3.0, cos(camera_yaw) * camera_distance)
-        camera.look_at(Vector3(0, 0.65, 0), Vector3.UP)
-
+        var target := Vector3(sin(camera_yaw) * camera_distance, 1.95 + sin(camera_pitch) * 2.0, cos(camera_yaw) * camera_distance)
+        camera.position = camera.position.lerp(target,1.0-exp(-12.0*delta))
+        camera.look_at(Vector3(0, 0.38, 0), Vector3.UP)
     if not is_on_floor():
         velocity.y -= gravity * delta
     elif velocity.y < 0.0:
@@ -65,11 +68,11 @@ func _physics_process(delta: float) -> void:
         direction.x += 1.0
     direction = direction.normalized()
     direction = direction.rotated(Vector3.UP, camera_yaw)
-    velocity.x = direction.x * speed
-    velocity.z = direction.z * speed
+    velocity.x = move_toward(velocity.x,direction.x*speed,30.0*delta)
+    velocity.z = move_toward(velocity.z,direction.z*speed,30.0*delta)
     if direction.length() > 0.1:
-        visual.rotation.y = lerp_angle(visual.rotation.y, atan2(-direction.x, -direction.z), delta * 9.0)
-    visual.call("animate_walk", delta, direction.length())
+        visual.rotation.y = lerp_angle(visual.rotation.y, atan2(-direction.x, -direction.z), minf(delta * 9.0,1.0))
+    visual.call("animate_walk", delta, clampf(Vector2(velocity.x,velocity.z).length()/speed,0.0,1.0))
     move_and_slide()
     if global_position.y < -12.0:
         global_position = Vector3(0, 1.4, 4)
