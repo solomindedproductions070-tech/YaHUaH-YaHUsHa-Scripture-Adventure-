@@ -18,43 +18,49 @@ const HAIR := Color("21191b")
 
 func _ready() -> void:
     # Fitted torso, layered fabric panels and tapered hem.
-    _robe_mesh()
+    if not _model(self,"v6_robe.glb",Vector3.ZERO):
+        _robe_mesh()
     _taper(self,"Belt",Vector3(0,-0.13,0),0.29,0.31,0.10,GOLD,Vector3(1,1,0.70))
     _box(self,"Belt clasp",Vector3(0,-0.13,-0.218),Vector3(0.14,0.12,0.038),Color("f4d18a"))
     _shape(self,"Collar",Vector3(0,0.42,0),Vector3(0.35,0.08,0.30),GOLD)
     _shape(self,"Neck",Vector3(0,0.47,0),Vector3(0.18,0.22,0.17),SKIN)
     head = _joint(Vector3(0,0.055,0))
-    head.scale = Vector3(0.77,0.84,0.79)
-    _shape(head,"Head",Vector3(0,0.69,0),Vector3(0.42,0.49,0.40),SKIN)
-    _shape(head,"Jaw",Vector3(0,0.56,-0.023),Vector3(0.32,0.24,0.32),SKIN)
-    _shape(head,"Hair base",Vector3(0,0.86,0.022),Vector3(0.43,0.20,0.40),HAIR)
-    for row in range(3):
-        for i in range(13):
-            var a := float(i)*TAU/13.0+float(row)*0.28
-            var r := 0.18-float(row)*0.029
-            _shape(head,"Coiled hair",Vector3(cos(a)*r,0.86+float(row)*0.043,sin(a)*r*0.9),Vector3(0.092,0.093,0.092),HAIR,10,6)
-    _shape(head,"Nose",Vector3(0,0.68,-0.192),Vector3(0.075,0.10,0.085),Color("89543b"))
-    for side in [-1.0,1.0]:
-        _shape(head,"Ear",Vector3(side*0.208,0.69,0),Vector3(0.085,0.13,0.08),SKIN)
-        _shape(head,"Eye",Vector3(side*0.086,0.734,-0.185),Vector3(0.071,0.038,0.023),Color("e6c6a5"))
-        _shape(head,"Pupil",Vector3(side*0.086,0.734,-0.200),Vector3(0.032,0.032,0.015),HAIR)
-        _shape(head,"Brow",Vector3(side*0.086,0.77,-0.181),Vector3(0.09,0.021,0.022),HAIR)
-        _shape(head,"Beard side",Vector3(side*0.115,0.56,-0.12),Vector3(0.12,0.16,0.12),HAIR)
-    _shape(head,"Beard",Vector3(0,0.49,-0.12),Vector3(0.22,0.17,0.16),HAIR)
-    _shape(head,"Mouth",Vector3(0,0.59,-0.203),Vector3(0.09,0.018,0.018),Color("3a2020"))
+    head.scale = Vector3(0.84,0.89,0.86)
+    if not _model(head,"v6_head.glb",Vector3.ZERO):
+        _shape(head,"Head",Vector3(0,0.69,0),Vector3(0.42,0.49,0.40),SKIN)
+        _shape(head,"Jaw",Vector3(0,0.56,-0.023),Vector3(0.32,0.24,0.32),SKIN)
+        _shape(head,"Hair base",Vector3(0,0.86,0.022),Vector3(0.43,0.20,0.40),HAIR)
+        for row in range(3):
+            for i in range(13):
+                var a := float(i)*TAU/13.0+float(row)*0.28
+                var r := 0.18-float(row)*0.029
+                _shape(head,"Coiled hair",Vector3(cos(a)*r,0.86+float(row)*0.043,sin(a)*r*0.9),Vector3(0.092,0.093,0.092),HAIR,10,6)
+        _shape(head,"Nose",Vector3(0,0.68,-0.192),Vector3(0.075,0.10,0.085),Color("89543b"))
+        for side in [-1.0,1.0]:
+            _shape(head,"Ear",Vector3(side*0.208,0.69,0),Vector3(0.085,0.13,0.08),SKIN)
+            _shape(head,"Eye",Vector3(side*0.086,0.734,-0.185),Vector3(0.071,0.038,0.023),Color("e6c6a5"))
+            _shape(head,"Pupil",Vector3(side*0.086,0.734,-0.200),Vector3(0.032,0.032,0.015),HAIR)
+            _shape(head,"Brow",Vector3(side*0.086,0.77,-0.181),Vector3(0.09,0.021,0.022),HAIR)
+            _shape(head,"Beard side",Vector3(side*0.115,0.56,-0.12),Vector3(0.12,0.16,0.12),HAIR)
+        _shape(head,"Beard",Vector3(0,0.49,-0.12),Vector3(0.22,0.17,0.16),HAIR)
+        _shape(head,"Mouth",Vector3(0,0.59,-0.203),Vector3(0.09,0.018,0.018),Color("3a2020"))
     left_arm = _joint(Vector3(-0.30,0.30,0))
     right_arm = _joint(Vector3(0.30,0.30,0))
     for arm in [left_arm,right_arm]:
-        _limb(arm,"Tailored upper sleeve",Vector3(0,-0.01,0),Vector3(0,-0.235,0),0.112,0.078,ROBE)
+        if not _model(arm,"v6_upper_sleeve.glb",Vector3.ZERO):
+            _limb(arm,"Tailored upper sleeve",Vector3(0,-0.01,0),Vector3(0,-0.235,0),0.112,0.078,ROBE)
         var elbow := Node3D.new()
         elbow.position = Vector3(0,-0.235,0)
         arm.add_child(elbow)
         elbows.append(elbow)
         _shape(elbow,"Cloth elbow",Vector3.ZERO,Vector3(0.15,0.15,0.15),ROBE)
-        _limb(elbow,"Forearm sleeve",Vector3.ZERO,Vector3(0,-0.14,0),0.077,0.065,ROBE)
+        if not _model(elbow,"v6_fore_sleeve.glb",Vector3.ZERO):
+            _limb(elbow,"Forearm sleeve",Vector3.ZERO,Vector3(0,-0.14,0),0.077,0.065,ROBE)
         _taper(elbow,"Gold cuff",Vector3(0,-0.14,0),0.076,0.075,0.052,GOLD,Vector3.ONE)
-        _shape(elbow,"Hand",Vector3(0,-0.22,0),Vector3(0.115,0.16,0.10),SKIN)
-        _shape(elbow,"Thumb",Vector3(-0.043,-0.195,-0.022),Vector3(0.045,0.081,0.041),SKIN,10,6)
+        var hand_file := "v6_hand_l.glb" if arm == left_arm else "v6_hand_r.glb"
+        if not _model(elbow,hand_file,Vector3(0,-0.16,0)):
+            _shape(elbow,"Hand",Vector3(0,-0.22,0),Vector3(0.115,0.16,0.10),SKIN)
+            _shape(elbow,"Thumb",Vector3(-0.043,-0.195,-0.022),Vector3(0.045,0.081,0.041),SKIN,10,6)
     left_leg = _joint(Vector3(-0.14,-0.43,0))
     right_leg = _joint(Vector3(0.14,-0.43,0))
     for leg in [left_leg,right_leg]:
@@ -141,7 +147,8 @@ func animate_walk(delta: float,movement: float,airborne: bool=false) -> void:
         elbows[i].rotation.x = lerpf(elbows[i].rotation.x,-0.12-0.48*maxf(0.0,swing)*movement, minf(delta*13.0,1.0))
         knees[i].rotation.x = lerpf(knees[i].rotation.x,0.42 if airborne else maxf(0.0,-swing)*0.75*movement,minf(delta*15.0,1.0))
     position.y = 0.0 if airborne else sin(motion_time*2.0)*0.024*movement
-    head.rotation.z = sin(motion_time)*0.018*movement
+    rotation.z = sin(motion_time)*0.025*minf(movement,1.0)
+    head.rotation.z = -sin(motion_time)*0.018*movement
     for i in range(fringes.size()):
         fringes[i].rotation.x = sin(motion_time+float(i))*0.23*movement
         fringes[i].rotation.z = cos(motion_time+float(i))*0.07*movement
@@ -201,3 +208,19 @@ func _limb(parent: Node3D,part_name: String,a: Vector3,b: Vector3,r1: float,r2: 
     mesh.rings = 4
     var item := _attach(parent,part_name,(a+b)*0.5,mesh,c)
     item.quaternion = Quaternion(Vector3.UP,(a-b).normalized())
+
+# GLB files are optional and have fallback visuals. Keep scene boot safe even when
+# a phone upload accidentally omits a model.
+func _model(parent: Node3D,filename: String,offset: Vector3) -> bool:
+    var path := "res://"+filename
+    if not ResourceLoader.exists(path):
+        return false
+    var packed := load(path) as PackedScene
+    if packed == null:
+        return false
+    var instance := packed.instantiate() as Node3D
+    if instance == null:
+        return false
+    instance.position = offset
+    parent.add_child(instance)
+    return true

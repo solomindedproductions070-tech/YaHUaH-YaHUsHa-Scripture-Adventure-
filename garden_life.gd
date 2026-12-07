@@ -25,9 +25,9 @@ func _ready() -> void:
     if env_root:
         for child in env_root.get_children():
             if child is WorldEnvironment and child.environment:
-                child.environment.fog_density = 0.0038
-                child.environment.ambient_light_energy = 0.51
-                child.environment.fog_light_color = Color("aac6d5")
+                child.environment.fog_density = 0.0075
+                child.environment.ambient_light_energy = 0.58
+                child.environment.fog_light_color = Color("91adc1")
             elif child is MeshInstance3D:
                 var existing := child as MeshInstance3D
                 _add_trunk_collision(existing)
@@ -39,6 +39,7 @@ func _ready() -> void:
         sun.light_energy = 1.10
         sun.rotation_degrees = Vector3(-37,-34,0)
         sun.light_color = Color("ffecd0")
+    _landscape_v6(env_root)
     _flowers()
     _spring()
     _landmarks()
@@ -289,3 +290,44 @@ func _flap(root: Node3D,t: float,amplitude: float) -> void:
     var right := root.get_node("RightWing") as Node3D
     left.rotation.z = sin(t)*amplitude
     right.rotation.z = -sin(t)*amplitude
+
+func _landscape_v6(env_root: Node) -> void:
+    if env_root == null:
+        return
+    var mountain_path := "res://v6_mountains.glb"
+    var mountain_scene: PackedScene = null
+    if ResourceLoader.exists(mountain_path):
+        mountain_scene = load(mountain_path) as PackedScene
+    if mountain_scene != null:
+        var mountains := mountain_scene.instantiate() as Node3D
+        if mountains != null:
+            add_child(mountains)
+            # Old distant ridges are the only ArrayMesh children of the base garden.
+            for child in env_root.get_children():
+                if child is MeshInstance3D and child.mesh is ArrayMesh:
+                    child.hide()
+    if not ResourceLoader.exists("res://v6_ground.png") or not ResourceLoader.exists("res://v6_path.png"):
+        return
+    var ground_tex := load("res://v6_ground.png") as Texture2D
+    var path_tex := load("res://v6_path.png") as Texture2D
+    if ground_tex == null or path_tex == null:
+        return
+    var shader := Shader.new()
+    shader.code = """shader_type spatial;
+uniform sampler2D ground_tex : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D path_tex : source_color, repeat_enable, filter_linear_mipmap;
+varying vec3 wp;
+void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p);vec2 f=fract(p);vec2 u=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}
+void fragment(){vec2 p=wp.xz;float n=n2(p*0.7);float edge=abs(p.x+sin(p.y*0.22)*0.32)+(n-0.5)*0.44;float path=(1.0-smoothstep(1.05,1.66,edge))*smoothstep(-15.0,-13.0,p.y);vec3 grass=texture(ground_tex,p*0.63).rgb*mix(0.78,1.16,n);vec3 soil=texture(path_tex,p*0.75).rgb*mix(0.79,1.13,n2(p*1.1));float pebble=smoothstep(0.88,0.98,n2(p*19.0));soil=mix(soil,vec3(0.41,0.34,0.25),pebble*0.42);ALBEDO=mix(grass,soil,path);ROUGHNESS=0.93;}
+"""
+    var material := ShaderMaterial.new()
+    material.shader = shader
+    material.set_shader_parameter("ground_tex",ground_tex)
+    material.set_shader_parameter("path_tex",path_tex)
+    for child in env_root.get_children():
+        if child is MeshInstance3D and child.mesh is BoxMesh:
+            var box := child.mesh as BoxMesh
+            if box.size.x > 25.0 and box.size.z > 25.0:
+                child.material_override = material
