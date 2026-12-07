@@ -110,6 +110,21 @@ func _ready() -> void:
     _make_ui()
     _refresh_ui()
     _refresh_gate()
+    if chapter == 2:
+        _add_garden_activities()
+
+func _add_garden_activities() -> void:
+    var path := "res://v10_garden_quests.gd"
+    if not ResourceLoader.exists(path):
+        return
+    var script := load(path) as Script
+    if script == null or not script.can_instantiate():
+        push_warning("Optional garden activities could not load")
+        return
+    var activities := Node3D.new()
+    activities.name = "GardenActivitiesV10"
+    activities.set_script(script)
+    add_child(activities)
 
 func _panel_style(bg: Color,border: Color) -> StyleBoxFlat:
     var s := StyleBoxFlat.new()
@@ -781,6 +796,8 @@ func _load_progress() -> void:
     question_index = clampi(int(cfg.get_value("chapter","question_index",0)),0,questions.size()-1) if found.size()==5 and not quiz_solved else 0
 
 func _reset_chapter() -> void:
+    if chapter == 2 and FileAccess.file_exists("user://barashyt2_activities_v10.cfg"):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path("user://barashyt2_activities_v10.cfg"))
     var path := _chapter_save_path()
     if FileAccess.file_exists(path):
         DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
