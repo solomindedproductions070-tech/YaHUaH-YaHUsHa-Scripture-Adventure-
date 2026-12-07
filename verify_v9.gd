@@ -45,6 +45,30 @@ func _check() -> void:
         return
     player.position = Vector3(0,0.9,-11.8)
     world.call("_process",0.0)
+    if not bool(world.get("completed")) or not (world.get("recap_panel") as Panel).visible:
+        _fail("Chapter recap did not open")
+        return
+    world.call("_begin_chapter_two")
+    if bool(world.get("changing_chapter")):
+        _fail("Next level unlocked before recap")
+        return
+    world.call("_advance_recap")
+    world.call("_close_recap")
+    if bool(world.get("recap_seen")):
+        _fail("Interrupted recap unlocked next level")
+        return
+    world.call("_open_recap")
+    for step in range(5):
+        world.call("_advance_recap")
+    if not bool(world.get("recap_seen")):
+        _fail("Completed recap not registered")
+        return
+    var saved := ConfigFile.new()
+    if saved.load("user://barashyt1_v4.cfg") != OK or not bool(saved.get_value("chapter","recap_seen",false)):
+        _fail("Recap progress was not saved")
+        return
+    world.call("_close_recap")
+    world.call("_begin_chapter_two")
     for frame in range(10):
         await process_frame
         if current_scene != null and current_scene != world:

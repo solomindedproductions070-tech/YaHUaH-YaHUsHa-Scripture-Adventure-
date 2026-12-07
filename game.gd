@@ -48,6 +48,16 @@ var chapter_heading: Label
 var journal_title: Label
 var journal_scroll: ScrollContainer
 var changing_chapter := false
+var recap_seen := false
+var recap_index := 0
+var recap_elapsed := 0.0
+var recap_panel: Panel
+var recap_title: Label
+var recap_reference: Label
+var recap_text: Label
+var recap_button: Button
+var recap_finish: Button
+var hud: PanelContainer
 # Audio is optional: never prevent the garden from loading if a file is missing.
 const GOLD := Color("eac778")
 const SAVE_PATH := "user://barashyt1_v4.cfg"
@@ -152,6 +162,7 @@ func _make_ui() -> void:
     layer.layer = 2
     add_child(layer)
     var panel := PanelContainer.new()
+    hud = panel
     panel.position = Vector2(16,12)
     panel.add_theme_stylebox_override("panel",_panel_style(Color(0.055,0.045,0.085,0.86),Color("a88749")))
     layer.add_child(panel)
@@ -195,7 +206,11 @@ func _make_ui() -> void:
     gate_action.pressed.connect(_open_gate_quiz)
     stack.add_child(gate_action)
     gate_action.hide()
-    next_chapter_button = _button("Begin Barashyt 2  ▶")
+    recap_button = _button("Hoofdstukafsluiting bekijken")
+    recap_button.pressed.connect(_open_recap)
+    stack.add_child(recap_button)
+    recap_button.hide()
+    next_chapter_button = _button("Volgende level • Barashyt 2  ▶")
     next_chapter_button.pressed.connect(_begin_chapter_two)
     stack.add_child(next_chapter_button)
     next_chapter_button.hide()
@@ -210,6 +225,7 @@ func _make_ui() -> void:
     _make_journal()
     _make_quiz()
     _make_review()
+    _make_recap()
     get_viewport().size_changed.connect(_layout_modals)
     _layout_modals()
 
@@ -386,6 +402,8 @@ func _layout_modals() -> void:
 func _layout_gate_quiz() -> void:
     _fit_modal(quiz,QUIZ_SIZE)
     _fit_modal(review_panel,QUIZ_SIZE)
+    if is_instance_valid(recap_panel):
+        _fit_modal(recap_panel,QUIZ_SIZE)
 
 func _near_gate() -> bool:
     return player.global_position.distance_to(gate.global_position)<2.7
@@ -647,9 +665,14 @@ func _refresh_ui() -> void:
     collected = found.size()
     label.text = "Schriftrollen  %d / 5" % collected
     progress.value = collected
-    next_chapter_button.visible = chapter == 1 and completed
+    recap_button.visible = completed
+    recap_button.text = "Hoofdstukafsluiting opnieuw bekijken" if recap_seen else "Hoofdstukafsluiting bekijken"
+    next_chapter_button.visible = chapter == 1 and completed and recap_seen
     if completed:
-        message.text = "Barashyt 1 voltooid! Begin Barashyt 2." if chapter == 1 else "Barashyt 2 voltooid! Je kunt verder verkennen."
+        if not recap_seen:
+            message.text = "Hoofdstuk voltooid. Bekijk eerst de gesproken afsluiting."
+        else:
+            message.text = "Barashyt 1 voltooid! Kies Volgende level." if chapter == 1 else "Barashyt 2 voltooid! Je kunt verder verkennen."
     elif quiz_solved:
         message.text = "De poort is geopend. Loop erdoorheen."
     elif collected == 5:
@@ -665,6 +688,9 @@ func _refresh_gate() -> void:
 
 func _process(delta: float) -> void:
     if changing_chapter or not is_instance_valid(player) or not is_instance_valid(gate) or not is_instance_valid(journal):
+        return
+    if is_instance_valid(recap_panel) and recap_panel.visible:
+        _tick_recap(delta)
         return
     elapsed += delta
     for scroll in scrolls.duplicate():
@@ -691,8 +717,7 @@ func _process(delta: float) -> void:
         completed = true
         _refresh_ui()
         _save_progress()
-        if chapter == 1:
-            _begin_chapter_two()
+        _open_recap()
 
 func _answer(i: int) -> void:
     if not quiz_open or collected != 5 or quiz_solved or review_panel.visible:
@@ -732,13 +757,13 @@ func _load_campaign() -> void:
     questions = QUESTIONS_1 if chapter == 1 else QUESTIONS_2
 
 func _begin_chapter_two() -> void:
-    if chapter == 1 and completed:
+    if chapter == 1 and completed and recap_seen:
         _change_chapter(2)
 
 func _change_chapter(target: int) -> void:
     if changing_chapter or quiz_open or journal.visible or target == chapter or target < 1 or target > 2:
         return
-    if target == 2 and not completed:
+    if target == 2 and (not completed or not recap_seen):
         return
     var cfg := ConfigFile.new()
     cfg.set_value("campaign","chapter",target)
@@ -783,6 +808,7 @@ func _save_progress() -> void:
     cfg.set_value("chapter","found",found)
     cfg.set_value("chapter","quiz_solved",quiz_solved)
     cfg.set_value("chapter","completed",completed)
+    cfg.set_value("chapter","recap_seen",recap_seen)
     cfg.set_value("chapter","question_index",question_index)
     cfg.save(_chapter_save_path())
 
@@ -797,6 +823,7 @@ func _load_progress() -> void:
                 found.append(id)
     quiz_solved = found.size()==5 and bool(cfg.get_value("chapter","quiz_solved",false))
     completed = quiz_solved and bool(cfg.get_value("chapter","completed",false))
+    recap_seen = completed and bool(cfg.get_value("chapter","recap_seen",false))
     question_index = clampi(int(cfg.get_value("chapter","question_index",0)),0,questions.size()-1) if found.size()==5 and not quiz_solved else 0
 
 func _reset_chapter() -> void:
@@ -825,3 +852,71 @@ func _open_verse_experience() -> void:
     var result := get_tree().change_scene_to_packed(scene)
     if result != OK:
         message.text = "De nieuwe spelscène kon niet openen."
+
+# V12 local narrated recap; not a licensed video.
+func _make_recap() -> void:
+    recap_panel = Panel.new()
+    recap_panel.name = "ChapterRecapV12"
+    recap_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+    recap_panel.add_theme_stylebox_override("panel",_panel_style(Color("1c1429"),GOLD))
+    layer.add_child(recap_panel)
+    recap_panel.size = QUIZ_SIZE
+    recap_title = _fixed_label(recap_panel,"",23,GOLD,Vector2(20,14),Vector2(600,42))
+    recap_reference = _fixed_label(recap_panel,"",18,Color("e2ce9b"),Vector2(20,66),Vector2(600,38))
+    recap_text = _fixed_label(recap_panel,"",23,Color("fff1ce"),Vector2(30,112),Vector2(580,170))
+    _fixed_label(recap_panel,"Gesproken samenvatting • geen hoofdstukfilm",14,Color("e2ce9b"),Vector2(20,285),Vector2(600,35))
+    recap_finish = _fixed_button(recap_panel,"Terug naar avontuur",Vector2(150,337),Vector2(340,48))
+    recap_finish.pressed.connect(_close_recap)
+    recap_panel.hide()
+
+func _open_recap() -> void:
+    if not completed or quiz_open or journal.visible or recap_panel.visible or changing_chapter:
+        return
+    _stop_narration()
+    recap_index = 0
+    hud.hide()
+    recap_panel.show()
+    _fit_modal(recap_panel,QUIZ_SIZE)
+    _lock_controls(true)
+    _render_recap()
+
+func _render_recap() -> void:
+    recap_elapsed = 0.0
+    recap_title.text = "BARASHYT %d  |  %d / %d" % [chapter,recap_index+1,passages.size()]
+    recap_reference.text = str(passages[recap_index]).get_slice(" — ",0)
+    recap_text.text = str(passages[recap_index]).get_slice(" — ",1)
+    _play_scroll(recap_index)
+
+func _tick_recap(delta: float) -> void:
+    if recap_index >= passages.size():
+        return
+    recap_elapsed += delta
+    var speaking := false
+    if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+        speaking = DisplayServer.tts_is_speaking()
+    var minimum := maxf(6.0,float(recap_text.text.length()) / 15.0)
+    if recap_elapsed >= 45.0 or (recap_elapsed >= minimum and not voice.playing and not speaking):
+        _advance_recap()
+
+func _advance_recap() -> void:
+    if not recap_panel.visible or recap_index >= passages.size():
+        return
+    recap_index += 1
+    if recap_index < passages.size():
+        _render_recap()
+        return
+    _stop_narration()
+    recap_seen = true
+    _save_progress()
+    recap_title.text = "BARASHYT %d  |  VOLTOOID" % chapter
+    recap_reference.text = "Alle vijf Schriftgedeelten behandeld"
+    recap_text.text = "Je kunt nu terug naar het avontuur en het volgende beschikbare hoofdstuk kiezen."
+    recap_finish.text = "Terug • hoofdstuk voltooid"
+
+func _close_recap() -> void:
+    _stop_narration()
+    recap_panel.hide()
+    hud.show()
+    recap_finish.text = "Terug naar avontuur"
+    _lock_controls(false)
+    _refresh_ui()
