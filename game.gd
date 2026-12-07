@@ -1,5 +1,15 @@
 extends Node3D
 
+const PASSAGES := [
+    "Barashyt 1:1–5 — YaHUaH schept hemel en aarde en scheidt het licht van de duisternis.",
+    "Barashyt 1:6–13 — De wateren worden gescheiden. Het droge land en de planten verschijnen.",
+    "Barashyt 1:14–19 — De hemellichten dienen als tekenen voor tijden, dagen en jaren.",
+    "Barashyt 1:20–25 — Waterdieren, vogels en landdieren worden geschapen.",
+    "Barashyt 1:26–31 — De mens wordt geschapen en krijgt verantwoordelijkheid voor de aarde."
+]
+const VOICES := [preload("res://audio/scroll_1.ogg"),preload("res://audio/scroll_2.ogg"),preload("res://audio/scroll_3.ogg"),preload("res://audio/scroll_4.ogg"),preload("res://audio/scroll_5.ogg")]
+const GOLD := Color("eac778")
+const SAVE_PATH := "user://barashyt1_v4.cfg"
 var collected := 0
 var label: Label
 var message: Label
@@ -13,17 +23,41 @@ var gold: StandardMaterial3D
 var parchment: StandardMaterial3D
 var stone: StandardMaterial3D
 var unlocked_light: MeshInstance3D
+var barrier: StaticBody3D
+var found: Array[int] = []
+var journal: PanelContainer
+var journal_text: RichTextLabel
+var journal_buttons: Array[Button] = []
+var voice: AudioStreamPlayer
+var quiz: PanelContainer
+var quiz_result: Label
+var quiz_open := false
+var quiz_solved := false
+var gate_hint_shown := false
+var player: CharacterBody3D
+var layer: CanvasLayer
 
 func _ready() -> void:
+    player = get_node("Player") as CharacterBody3D
     var environment := Node3D.new()
     environment.name = "GardenEnvironment"
-    environment.set_script(load("res://environment.gd"))
+    environment.set_script(preload("res://environment.gd"))
     add_child(environment)
-    gold = _mat(Color("e3b857"),0.45,0.32)
+    var life := Node3D.new()
+    life.name = "GardenLife"
+    life.set_script(preload("res://garden_life.gd"))
+    add_child(life)
+    gold = _mat(GOLD,0.42,0.32)
     parchment = _mat(Color("f4dfae"),0.0,0.85)
     stone = _mat(Color("af9772"),0.0,0.82)
+    voice = AudioStreamPlayer.new()
+    voice.volume_db = -5.0
+    add_child(voice)
+    _load_progress()
     _make_world()
     _make_ui()
+    _refresh_ui()
+    _refresh_gate()
 
 func _panel_style(bg: Color,border: Color) -> StyleBoxFlat:
     var s := StyleBoxFlat.new()
@@ -31,76 +65,165 @@ func _panel_style(bg: Color,border: Color) -> StyleBoxFlat:
     s.border_color = border
     s.set_border_width_all(2)
     s.set_corner_radius_all(13)
-    s.content_margin_left = 15
-    s.content_margin_right = 15
+    s.content_margin_left = 14
+    s.content_margin_right = 14
     s.content_margin_top = 9
     s.content_margin_bottom = 9
     return s
 
+func _button(caption: String) -> Button:
+    var b := Button.new()
+    b.text = caption
+    b.custom_minimum_size.y = 36
+    b.add_theme_font_size_override("font_size",16)
+    b.add_theme_stylebox_override("normal",_panel_style(Color("3b2754"),Color("a98848")))
+    b.add_theme_stylebox_override("pressed",_panel_style(Color("73582f"),GOLD))
+    return b
+
 func _make_ui() -> void:
-    var layer := CanvasLayer.new()
+    layer = CanvasLayer.new()
     layer.layer = 2
     add_child(layer)
     var panel := PanelContainer.new()
-    panel.position = Vector2(18,16)
-    panel.add_theme_stylebox_override("panel",_panel_style(Color(0.055,0.045,0.085,0.85),Color("a88749")))
+    panel.position = Vector2(16,12)
+    panel.add_theme_stylebox_override("panel",_panel_style(Color(0.055,0.045,0.085,0.86),Color("a88749")))
     layer.add_child(panel)
     var stack := VBoxContainer.new()
-    stack.add_theme_constant_override("separation",5)
+    stack.add_theme_constant_override("separation",4)
     panel.add_child(stack)
     var credit := Label.new()
     credit.text = "Made by YaHUsHa Minded Productions"
-    credit.add_theme_color_override("font_color",Color("e5bb58"))
-    credit.add_theme_font_size_override("font_size",14)
+    credit.add_theme_font_size_override("font_size",13)
+    credit.add_theme_color_override("font_color",GOLD)
     stack.add_child(credit)
     var heading := Label.new()
     heading.text = "BARASHYT 1  |  In het begin"
-    heading.add_theme_font_size_override("font_size",23)
+    heading.add_theme_font_size_override("font_size",21)
     heading.add_theme_color_override("font_color",Color("fff1ce"))
     stack.add_child(heading)
     label = Label.new()
-    label.text = "Schriftrollen  0 / 5"
-    label.add_theme_font_size_override("font_size",18)
     stack.add_child(label)
     progress = ProgressBar.new()
     progress.max_value = 5
     progress.show_percentage = false
-    progress.custom_minimum_size = Vector2(0,9)
-    var base := StyleBoxFlat.new()
-    base.bg_color = Color("352b42")
-    base.set_corner_radius_all(4)
+    progress.custom_minimum_size.y = 8
     var fill := StyleBoxFlat.new()
-    fill.bg_color = Color("e5bb58")
+    fill.bg_color = GOLD
     fill.set_corner_radius_all(4)
-    progress.add_theme_stylebox_override("background",base)
     progress.add_theme_stylebox_override("fill",fill)
     stack.add_child(progress)
     message = Label.new()
-    message.custom_minimum_size.x = 275
+    message.custom_minimum_size.x = 270
     message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    message.text = "Ontdek de tuin. Vind vijf gouden Schriftrollen."
-    message.add_theme_font_size_override("font_size",15)
+    message.add_theme_font_size_override("font_size",14)
     stack.add_child(message)
-    shield_button = Button.new()
-    shield_button.text = "Torah • Bescherming"
-    shield_button.add_theme_font_size_override("font_size",17)
-    shield_button.add_theme_stylebox_override("normal",_panel_style(Color("3e285c"),Color("b18a43")))
-    shield_button.add_theme_stylebox_override("pressed",_panel_style(Color("72532b"),Color("f1d08b")))
+    shield_button = _button("Torah • Bescherming")
     shield_button.pressed.connect(_on_protect_pressed)
     stack.add_child(shield_button)
-    var hint := Label.new()
-    hint.text = "Sleep rechts om rond te kijken."
-    hint.add_theme_font_size_override("font_size",13)
-    hint.add_theme_color_override("font_color",Color("c3b9ce"))
-    stack.add_child(hint)
+    var book := _button("Torah • Schriftboek")
+    book.pressed.connect(_open_journal)
+    stack.add_child(book)
+    _make_journal()
+    _make_quiz()
+    get_viewport().size_changed.connect(_layout_modals)
+    _layout_modals()
+
+func _make_journal() -> void:
+    journal = PanelContainer.new()
+    journal.add_theme_stylebox_override("panel",_panel_style(Color("1c1429"),GOLD))
+    layer.add_child(journal)
+    var stack := VBoxContainer.new()
+    journal.add_child(stack)
+    var title := Label.new()
+    title.text = "TORAH  |  Verzamelde Schriftrollen"
+    title.add_theme_font_size_override("font_size",22)
+    title.add_theme_color_override("font_color",GOLD)
+    stack.add_child(title)
+    journal_text = RichTextLabel.new()
+    journal_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    journal_text.add_theme_font_size_override("normal_font_size",16)
+    stack.add_child(journal_text)
+    var row := HBoxContainer.new()
+    stack.add_child(row)
+    for i in range(5):
+        var b := _button(str(i+1)+" ▶")
+        b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        b.pressed.connect(_play_scroll.bind(i))
+        row.add_child(b)
+        journal_buttons.append(b)
+    var close := _button("Sluiten")
+    close.pressed.connect(_close_journal)
+    stack.add_child(close)
+    var reset := _button("Opnieuw beginnen")
+    reset.pressed.connect(_reset_chapter)
+    stack.add_child(reset)
+    journal.hide()
+
+func _make_quiz() -> void:
+    quiz = PanelContainer.new()
+    quiz.add_theme_stylebox_override("panel",_panel_style(Color("1c1429"),GOLD))
+    layer.add_child(quiz)
+    var stack := VBoxContainer.new()
+    quiz.add_child(stack)
+    var title := Label.new()
+    title.text = "DE GOUDEN POORT  |  Kennisproef"
+    title.add_theme_font_size_override("font_size",22)
+    title.add_theme_color_override("font_color",GOLD)
+    stack.add_child(title)
+    var question := Label.new()
+    question.text = "Wat scheidde YaHUaH op de eerste dag? (Barashyt 1:3–5)"
+    question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    stack.add_child(question)
+    var answers := ["Licht en duisternis","Land en zee","Vogels en vissen"]
+    for i in range(answers.size()):
+        var b := _button(answers[i])
+        b.pressed.connect(_answer.bind(i))
+        stack.add_child(b)
+    quiz_result = Label.new()
+    quiz_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    stack.add_child(quiz_result)
+    var back := _button("Terug naar de tuin")
+    back.pressed.connect(_close_quiz)
+    stack.add_child(back)
+    quiz.hide()
+
+func _layout_modals() -> void:
+    var screen := get_viewport().get_visible_rect().size
+    var panel_size := Vector2(minf(screen.x-24,610),minf(screen.y-24,430))
+    journal.size = panel_size
+    journal.position = (screen-journal.size)*0.5
+    quiz.size = Vector2(minf(screen.x-24,540),minf(screen.y-24,320))
+    quiz.position = (screen-quiz.size)*0.5
+
+func _open_journal() -> void:
+    if quiz_open:
+        return
+    _refresh_journal()
+    journal.show()
+    player.set("controls_locked",true)
+
+func _close_journal() -> void:
+    journal.hide()
+    player.set("controls_locked",false)
+
+func _refresh_journal() -> void:
+    journal_text.clear()
+    journal_text.add_text("Nederlandse samenvattingen — geen letterlijke Schriftvertaling.\n\n")
+    for i in range(5):
+        journal_buttons[i].disabled = not found.has(i)
+        journal_text.add_text((PASSAGES[i] if found.has(i) else "Schriftrol %d — Nog te ontdekken"%(i+1))+"\n\n")
+
+func _play_scroll(i: int) -> void:
+    if not found.has(i):
+        return
+    voice.stream = VOICES[i]
+    voice.play()
 
 func _on_protect_pressed() -> void:
-    var player := get_node_or_null("Player")
-    if player and player.has_method("activate_shield"):
-        player.call("activate_shield")
-        var active: bool = player.get("shield_active")
-        shield_button.text = "Torah • Actief" if active else "Torah • Bescherming"
-        message.text = "Gouden beschermingslicht actief." if active else "Beschermingslicht uitgeschakeld."
+    player.call("activate_shield")
+    var active: bool = player.get("shield_active")
+    shield_button.text = "Torah • Actief" if active else "Torah • Bescherming"
+    message.text = "Gouden beschermingslicht actief." if active else "Beschermingslicht uitgeschakeld."
 
 func _mat(c: Color,metal: float,rough: float) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -131,14 +254,18 @@ func _cylinder(parent: Node3D,p: Vector3,r: float,h: float,m: Material) -> MeshI
     return _mesh(parent,shape,p,m)
 
 func _make_world() -> void:
-    # Spread the original five pickups around the playable garden.
     var locations := [Vector3(-5,1.05,4),Vector3(5,1.05,0),Vector3(-8,1.05,-5),Vector3(8,1.05,-3),Vector3(0,1.05,-8)]
     var ink := _mat(Color("866b47"),0,1)
+    var glow := _mat(Color("ffe1a0"),0,0.4)
+    glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
     for i in range(5):
+        if found.has(i):
+            continue
         var scroll := Node3D.new()
         scroll.position = locations[i]
         scroll.set_meta("base_y",scroll.position.y)
         scroll.set_meta("phase",float(i)*1.3)
+        scroll.set_meta("passage_id",i)
         add_child(scroll)
         _box(scroll,Vector3.ZERO,Vector3(0.54,0.65,0.055),parchment)
         for y in [-0.32,0.32]:
@@ -152,9 +279,15 @@ func _make_world() -> void:
         ring.outer_radius = 0.39
         ring.rings = 12
         ring.ring_segments = 24
-        var glow := _mat(Color("ffe1a0"),0,0.4)
-        glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
         _mesh(scroll,ring,Vector3(0,-0.46,0),glow)
+        var badge := Label3D.new()
+        badge.text = str(i+1)
+        badge.font_size = 48
+        badge.modulate = GOLD
+        badge.outline_size = 8
+        badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+        badge.position.y = 0.62
+        scroll.add_child(badge)
         scrolls.append(scroll)
     gate = Node3D.new()
     gate.position = Vector3(0,0,-11)
@@ -168,7 +301,6 @@ func _make_world() -> void:
             var a := float(k)*TAU/9.0
             _cylinder(gate,Vector3(x+cos(a)*0.35,1.95,sin(a)*0.35),0.035,2.7,gold)
         _box(gate,Vector3(x,3.48,0),Vector3(0.92,0.23,0.90),gold)
-    # Individually carved arch stones, with the original open passage.
     for j in range(11):
         var a := float(j)*PI/10.0
         var block := _box(gate,Vector3(cos(a)*1.65,3.48+sin(a)*1.65,0),Vector3(0.65,0.52,0.77),stone if j!=5 else gold)
@@ -176,29 +308,103 @@ func _make_world() -> void:
     _box(gate,Vector3(0,0.06,0),Vector3(2.4,0.12,1.15),stone)
     var light_mat := _mat(Color("ffe3a2"),0,0.4)
     light_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    light_mat.albedo_color = Color(1.0,0.89,0.64,0.28)
+    light_mat.albedo_color = Color(1.0,0.89,0.64,0.24)
     light_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
     unlocked_light = _box(gate,Vector3(0,1.8,0),Vector3(2.4,3.6,0.025),light_mat)
-    unlocked_light.visible = false
+    barrier = StaticBody3D.new()
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(2.5,3.6,0.25)
+    collision.shape = shape
+    collision.position.y = 1.8
+    barrier.add_child(collision)
+    gate.add_child(barrier)
+
+func _refresh_ui() -> void:
+    collected = found.size()
+    label.text = "Schriftrollen  %d / 5" % collected
+    progress.value = collected
+    if completed:
+        message.text = "Barashyt 1 voltooid. Je kunt de tuin blijven verkennen."
+    elif quiz_solved:
+        message.text = "De poort is geopend. Loop erdoorheen."
+    elif collected == 5:
+        message.text = "Alle vijf gevonden! Ga naar de gouden poort."
+    else:
+        message.text = "Ontdek de tuin. Vind vijf gouden Schriftrollen."
+    _refresh_journal()
+
+func _refresh_gate() -> void:
+    unlocked_light.visible = not quiz_solved
+    barrier.set_deferred("collision_layer",0 if quiz_solved else 1)
+    barrier.set_deferred("collision_mask",0 if quiz_solved else 1)
 
 func _process(delta: float) -> void:
-    var player := get_node_or_null("Player") as Node3D
-    if player == null:
+    if not is_instance_valid(player):
         return
     elapsed += delta
     for scroll in scrolls.duplicate():
         scroll.rotate_y(delta*0.9)
         scroll.position.y = float(scroll.get_meta("base_y"))+sin(elapsed*2.0+float(scroll.get_meta("phase")))*0.15
         if player.global_position.distance_to(scroll.global_position)<1.45:
+            var id := int(scroll.get_meta("passage_id"))
+            found.append(id)
             scrolls.erase(scroll)
             scroll.queue_free()
-            collected += 1
-            label.text = "Schriftrollen  %d / 5" % collected
-            progress.value = collected
-            message.text = "Een gouden Schriftrol gevonden!"
-    if collected == 5 and not completed:
-        unlocked_light.visible = true
-        message.text = "Alle vijf gevonden! Ga naar de gouden poort."
-        if player.global_position.distance_to(gate.global_position)<2.0:
-            completed = true
-            message.text = "Hoofdstukproef voltooid!"
+            _refresh_ui()
+            _save_progress()
+            _play_scroll(id)
+            if collected<5:
+                message.text = "Schriftrol %d gevonden. Lees of luister in je Torah."%(id+1)
+    var near_gate := player.global_position.distance_to(gate.global_position)<2.7
+    if not near_gate:
+        gate_hint_shown = false
+    if near_gate and not journal.visible and not quiz_open and not gate_hint_shown and collected==5 and not quiz_solved:
+        gate_hint_shown = true
+        quiz_open = true
+        quiz_result.text = ""
+        quiz.show()
+        player.set("controls_locked",true)
+    if quiz_solved and not completed and absf(player.global_position.x)<1.3 and player.global_position.z < -11.3 and player.global_position.z > -13.0:
+        completed = true
+        _refresh_ui()
+        _save_progress()
+
+func _answer(i: int) -> void:
+    if i != 0:
+        quiz_result.text = "Lees Schriftrol 1 opnieuw en probeer het nog eens."
+        return
+    quiz_solved = true
+    _close_quiz()
+    _refresh_gate()
+    _refresh_ui()
+    _save_progress()
+
+func _close_quiz() -> void:
+    quiz_open = false
+    quiz.hide()
+    player.set("controls_locked",false)
+
+func _save_progress() -> void:
+    var cfg := ConfigFile.new()
+    cfg.set_value("chapter","found",found)
+    cfg.set_value("chapter","quiz_solved",quiz_solved)
+    cfg.set_value("chapter","completed",completed)
+    cfg.save(SAVE_PATH)
+
+func _load_progress() -> void:
+    var cfg := ConfigFile.new()
+    if cfg.load(SAVE_PATH)!=OK:
+        return
+    var ids: Variant = cfg.get_value("chapter","found",[])
+    if ids is Array:
+        for id in ids:
+            if id is int and id>=0 and id<5 and not found.has(id):
+                found.append(id)
+    quiz_solved = found.size()==5 and bool(cfg.get_value("chapter","quiz_solved",false))
+    completed = quiz_solved and bool(cfg.get_value("chapter","completed",false))
+
+func _reset_chapter() -> void:
+    if FileAccess.file_exists(SAVE_PATH):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+    get_tree().reload_current_scene()
