@@ -1,93 +1,117 @@
 extends Node3D
-# Original low-poly character assembled from Godot primitives, no external assets.
+# Original stylized traveller: purple woven robe, gold trim and four tassels.
 var left_leg: Node3D
 var right_leg: Node3D
 var left_arm: Node3D
 var right_arm: Node3D
 var motion_time := 0.0
+var materials: Dictionary = {}
+const SKIN := Color("75432e")
+const ROBE := Color("61388a")
+const DARK := Color("40265d")
+const GOLD := Color("dfb45a")
+const HAIR := Color("21191b")
 
 func _ready() -> void:
-    _part("Tunic", Vector3(0, -0.02, 0), Vector3(0.78, 0.95, 0.42), Color("64378a"))
-    _part("Gold sash", Vector3(0, -0.28, 0.02), Vector3(0.81, 0.12, 0.46), Color("d9ac42"))
-    _part("Neck", Vector3(0, 0.54, 0), Vector3(0.23, 0.2, 0.22), Color("70432f"))
-    _sphere("Head", Vector3(0, 0.88, 0), Vector3(0.34, 0.39, 0.32), Color("70432f"))
-    _sphere("Hair", Vector3(0, 1.16, -0.02), Vector3(0.35, 0.17, 0.33), Color("171317"))
-    _sphere("Nose", Vector3(0, 0.87, -0.31), Vector3(0.09, 0.11, 0.1), Color("80513b"))
-    for side in [-1.0, 1.0]:
-        _sphere("Ear", Vector3(side * 0.34, 0.86, 0), Vector3(0.095, 0.15, 0.09), Color("70432f"))
-        _sphere("Eye", Vector3(side * 0.14, 0.96, -0.295), Vector3(0.055, 0.043, 0.035), Color("171317"))
-        _part("Brow", Vector3(side * 0.14, 1.04, -0.29), Vector3(0.13, 0.035, 0.035), Color("171317"))
-    _part("Mouth", Vector3(0, 0.7, -0.307), Vector3(0.15, 0.026, 0.02), Color("3b2022"))
-    left_arm = Node3D.new()
-    left_arm.position = Vector3(-0.49, 0.34, 0)
-    add_child(left_arm)
-    right_arm = Node3D.new()
-    right_arm.position = Vector3(0.49, 0.34, 0)
-    add_child(right_arm)
-    _limb(left_arm, "Sleeve", Vector3(0, -0.25, 0), Vector3(0.25, 0.52, 0.3), Color("64378a"))
-    _limb(left_arm, "Hand", Vector3(0, -0.58, 0), Vector3(0.18, 0.22, 0.18), Color("70432f"))
-    _limb(right_arm, "Sleeve", Vector3(0, -0.25, 0), Vector3(0.25, 0.52, 0.3), Color("64378a"))
-    _limb(right_arm, "Hand", Vector3(0, -0.58, 0), Vector3(0.18, 0.22, 0.18), Color("70432f"))
-    left_leg = Node3D.new()
-    left_leg.position = Vector3(-0.2, -0.49, 0)
-    add_child(left_leg)
-    right_leg = Node3D.new()
-    right_leg.position = Vector3(0.2, -0.49, 0)
-    add_child(right_leg)
-    _limb(left_leg, "Leg", Vector3(0, -0.33, 0), Vector3(0.28, 0.7, 0.3), Color("d9c2a0"))
-    _limb(right_leg, "Leg", Vector3(0, -0.33, 0), Vector3(0.28, 0.7, 0.3), Color("d9c2a0"))
-    _limb(left_leg, "Sandal", Vector3(0, -0.68, -0.09), Vector3(0.3, 0.14, 0.48), Color("493027"))
-    _limb(right_leg, "Sandal", Vector3(0, -0.68, -0.09), Vector3(0.3, 0.14, 0.48), Color("493027"))
-    # Layered robe, embroidered trim, face and hair details.
-    _sphere("Lower robe", Vector3(0, -0.48, 0), Vector3(0.47, 0.46, 0.33), Color("563078"))
-    _part("Gold robe hem", Vector3(0, -0.82, -0.08), Vector3(0.88, 0.055, 0.49), Color("e6bb59"))
-    _part("Chest embroidery", Vector3(0, 0.13, -0.225), Vector3(0.11, 0.62, 0.022), Color("e6bb59"))
-    _part("Collar trim", Vector3(0, 0.43, -0.20), Vector3(0.37, 0.055, 0.06), Color("dcb04d"))
-    for side in [-1.0, 1.0]:
-        _sphere("Cheek", Vector3(side * 0.20, 0.78, -0.20), Vector3(0.13, 0.12, 0.10), Color("70432f"))
-        _sphere("Eye white", Vector3(side * 0.14, 0.96, -0.317), Vector3(0.065, 0.045, 0.022), Color("f5e8d2"))
-        _sphere("Pupil", Vector3(side * 0.14, 0.96, -0.339), Vector3(0.029, 0.032, 0.012), Color("241b19"))
-        _sphere("Hair curl", Vector3(side * 0.19, 1.22, -0.14), Vector3(0.13, 0.10, 0.12), Color("171317"))
-        _part("Wrist cuff", Vector3(side * 0.50, -0.10, -0.02), Vector3(0.21, 0.08, 0.30), Color("d9ac42"))
-    _sphere("Beard", Vector3(0, 0.64, -0.23), Vector3(0.20, 0.12, 0.10), Color("20171a"))
-    _part("Torah cover", Vector3(0.37, -0.07, -0.45), Vector3(0.34, 0.48, 0.12), Color("865a2a"))
-    _part("Torah gold symbol", Vector3(0.37, -0.07, -0.518), Vector3(0.18, 0.21, 0.015), Color("e8c15a"))
+    # The collision body is 1.8 m high; the visual's feet match its base.
+    _shape(self,"Body",Vector3(0,0.12,0),Vector3(0.61,0.67,0.39),ROBE)
+    _taper(self,"Robe skirt",Vector3(0,-0.36,0),0.29,0.41,0.46,ROBE,Vector3(1,1,0.68))
+    _taper(self,"Hem",Vector3(0,-0.57,0),0.395,0.41,0.055,GOLD,Vector3(1,1,0.68))
+    _taper(self,"Belt",Vector3(0,-0.12,0),0.315,0.33,0.10,GOLD,Vector3(1,1,0.72))
+    _box(self,"Belt clasp",Vector3(0,-0.12,-0.245),Vector3(0.14,0.12,0.045),Color("f4d18a"))
+    _box(self,"Front braid",Vector3(0,0.15,-0.20),Vector3(0.055,0.40,0.018),GOLD)
+    _box(self,"Back braid",Vector3(0,0.13,0.20),Vector3(0.065,0.42,0.018),GOLD)
+    _shape(self,"Collar",Vector3(0,0.42,0),Vector3(0.35,0.08,0.30),GOLD)
+    _shape(self,"Neck",Vector3(0,0.48,0),Vector3(0.19,0.24,0.18),SKIN)
+    _shape(self,"Head",Vector3(0,0.69,0),Vector3(0.43,0.49,0.40),SKIN)
+    _shape(self,"Hair base",Vector3(0,0.86,0.025),Vector3(0.45,0.24,0.41),HAIR)
+    for i in range(12):
+        var a := float(i)*TAU/12.0
+        _shape(self,"Curl",Vector3(cos(a)*0.17,0.88,sin(a)*0.16),Vector3(0.13,0.15,0.13),HAIR)
+    _shape(self,"Nose",Vector3(0,0.68,-0.192),Vector3(0.075,0.10,0.085),Color("89543b"))
+    for side in [-1.0,1.0]:
+        _shape(self,"Ear",Vector3(side*0.215,0.69,0),Vector3(0.09,0.13,0.08),SKIN)
+        _shape(self,"Eye",Vector3(side*0.086,0.734,-0.185),Vector3(0.075,0.044,0.025),Color("f0d9b7"))
+        _shape(self,"Pupil",Vector3(side*0.086,0.734,-0.200),Vector3(0.033,0.035,0.015),HAIR)
+        _box(self,"Brow",Vector3(side*0.086,0.775,-0.183),Vector3(0.085,0.023,0.02),HAIR)
+        _shape(self,"Beard side",Vector3(side*0.115,0.56,-0.12),Vector3(0.13,0.16,0.12),HAIR)
+    _shape(self,"Beard",Vector3(0,0.49,-0.12),Vector3(0.22,0.18,0.16),HAIR)
+    _box(self,"Mouth",Vector3(0,0.59,-0.203),Vector3(0.09,0.016,0.016),Color("3a2020"))
+    left_arm = _joint(Vector3(-0.34,0.30,0))
+    right_arm = _joint(Vector3(0.34,0.30,0))
+    for arm in [left_arm,right_arm]:
+        _shape(arm,"Shoulder",Vector3(0,-0.06,0),Vector3(0.25,0.27,0.28),ROBE)
+        _taper(arm,"Sleeve",Vector3(0,-0.21,0),0.105,0.09,0.30,ROBE,Vector3(1,1,1))
+        _taper(arm,"Cuff",Vector3(0,-0.36,0),0.105,0.105,0.055,GOLD,Vector3.ONE)
+        _shape(arm,"Hand",Vector3(0,-0.44,0),Vector3(0.16,0.19,0.15),SKIN)
+    left_leg = _joint(Vector3(-0.15,-0.48,0))
+    right_leg = _joint(Vector3(0.15,-0.48,0))
+    for leg in [left_leg,right_leg]:
+        _shape(leg,"Linen",Vector3(0,-0.12,0),Vector3(0.20,0.33,0.21),Color("d8c29a"))
+        _shape(leg,"Ankle",Vector3(0,-0.29,0),Vector3(0.15,0.17,0.15),SKIN)
+        _shape(leg,"Sandal",Vector3(0,-0.36,-0.06),Vector3(0.22,0.10,0.37),Color("503225"))
+        _box(leg,"Sandal strap",Vector3(0,-0.32,-0.08),Vector3(0.21,0.045,0.09),GOLD)
+    for x in [-1.0,1.0]:
+        for z in [-1.0,1.0]:
+            _box(self,"Tzitzit",Vector3(x*0.28,-0.58,z*0.20),Vector3(0.035,0.20,0.035),Color("e9dec6"))
+            _box(self,"Blue cord",Vector3(x*0.28,-0.51,z*0.20),Vector3(0.045,0.035,0.045),Color("315cab"))
+    # Small bound Torah book on the traveller's hip, not a weapon.
+    _box(self,"Torah pages",Vector3(0.30,-0.05,-0.28),Vector3(0.22,0.29,0.09),Color("f0d9ad"))
+    for z in [-0.337,-0.222]:
+        _box(self,"Torah cover",Vector3(0.30,-0.05,z),Vector3(0.25,0.32,0.024),Color("6c4225"))
+    _box(self,"Gold cover ornament",Vector3(0.30,-0.05,-0.353),Vector3(0.10,0.14,0.012),GOLD)
 
-func animate_walk(delta: float, movement: float) -> void:
-    motion_time += delta * (8.0 if movement > 0.05 else 2.0)
-    var sway := sin(motion_time) * 0.48 * movement
+func animate_walk(delta: float,movement: float) -> void:
+    motion_time += delta*(8.0 if movement>0.05 else 2.0)
+    var sway := sin(motion_time)*0.55*movement
     left_leg.rotation.x = sway
     right_leg.rotation.x = -sway
-    left_arm.rotation.x = -sway * 0.55
-    right_arm.rotation.x = sway * 0.55
+    left_arm.rotation.x = -sway*0.58
+    right_arm.rotation.x = sway*0.58
+    position.y = sin(motion_time*2.0)*0.024*movement
 
-func _material(color: Color) -> StandardMaterial3D:
+func _joint(p: Vector3) -> Node3D:
+    var joint := Node3D.new()
+    joint.position = p
+    add_child(joint)
+    return joint
+
+func _mat(c: Color) -> StandardMaterial3D:
+    if materials.has(c):
+        return materials[c] as StandardMaterial3D
     var mat := StandardMaterial3D.new()
-    mat.albedo_color = color
-    mat.roughness = 0.85
+    mat.albedo_color = c
+    mat.roughness = 0.74
+    if c == GOLD:
+        mat.metallic = 0.35
+        mat.roughness = 0.35
+    materials[c] = mat
     return mat
 
-func _part(part_name: String, pos: Vector3, size: Vector3, color: Color) -> void:
-    _limb(self, part_name, pos, size, color)
-
-func _limb(parent: Node3D, part_name: String, pos: Vector3, size: Vector3, color: Color) -> void:
+func _attach(parent: Node3D,n: String,p: Vector3,mesh: Mesh,c: Color) -> MeshInstance3D:
     var item := MeshInstance3D.new()
-    item.name = part_name
-    var mesh := BoxMesh.new()
-    mesh.size = size
+    item.name = n
     item.mesh = mesh
-    item.position = pos
-    item.material_override = _material(color)
+    item.position = p
+    item.material_override = _mat(c)
     parent.add_child(item)
+    return item
 
-func _sphere(part_name: String, pos: Vector3, scale_value: Vector3, color: Color) -> void:
-    var item := MeshInstance3D.new()
-    item.name = part_name
+func _shape(parent: Node3D,n: String,p: Vector3,s: Vector3,c: Color) -> void:
     var mesh := SphereMesh.new()
     mesh.radial_segments = 12
     mesh.rings = 8
-    item.mesh = mesh
-    item.position = pos
-    item.scale = scale_value
-    item.material_override = _material(color)
-    add_child(item)
+    _attach(parent,n,p,mesh,c).scale = s
+
+func _box(parent: Node3D,n: String,p: Vector3,s: Vector3,c: Color) -> void:
+    var mesh := BoxMesh.new()
+    mesh.size = s
+    _attach(parent,n,p,mesh,c)
+
+func _taper(parent: Node3D,n: String,p: Vector3,r1: float,r2: float,h: float,c: Color,s: Vector3) -> void:
+    var mesh := CylinderMesh.new()
+    mesh.top_radius = r1
+    mesh.bottom_radius = r2
+    mesh.height = h
+    mesh.radial_segments = 16
+    _attach(parent,n,p,mesh,c).scale = s
