@@ -1,12 +1,53 @@
 extends Node3D
 
-const PASSAGES := [
+const PASSAGES_1 := [
     "Barashyt 1:1–5 — YaHUaH schept hemel en aarde en scheidt het licht van de duisternis.",
     "Barashyt 1:6–13 — De wateren worden gescheiden. Het droge land en de planten verschijnen.",
     "Barashyt 1:14–19 — De hemellichten dienen als tekenen voor tijden, dagen en jaren.",
     "Barashyt 1:20–25 — Waterdieren, vogels en landdieren worden geschapen.",
     "Barashyt 1:26–31 — De mens wordt geschapen en krijgt verantwoordelijkheid voor de aarde."
 ]
+const PASSAGES_2 := [
+    "Barashyt 2:1–3 — YaHUaH voltooit het scheppingswerk en rust op de zevende dag; Hij zegent en heiligt die dag.",
+    "Barashyt 2:4–7 — YaHUaH vormt de mens uit het stof van de aarde en blaast de levensadem in zijn neus.",
+    "Barashyt 2:8–14 — YaHUaH plant een tuin in Adan; bomen groeien er en een rivier bevloeit de tuin.",
+    "Barashyt 2:15–17 — De mens krijgt de opdracht de tuin te bewerken en te bewaren, en mag niet eten van de boom van kennis van goed en kwaad.",
+    "Barashyt 2:18–25 — YaHUaH brengt de dieren bij de mens om ze namen te geven en maakt voor hem een passende metgezel."
+]
+# Each question is tied to the matching scroll (zero-based index).
+const QUESTIONS_1 := [
+    ["Wat scheidde YaHUaH op de eerste dag?",["Licht en duisternis","Land en zee","Vogels en vissen"],0],
+    ["Wat verscheen nadat de wateren waren gescheiden?",["De maan","Droog land en planten","De mens"],1],
+    ["Waarvoor dienen de hemellichten?",["Om bomen te planten","Om dieren namen te geven","Voor tijden, dagen en jaren"],2],
+    ["Welke dieren werden geschapen?",["Waterdieren, vogels en landdieren","Alleen vogels","Alleen vissen"],0],
+    ["Welke verantwoordelijkheid kreeg de mens?",["De hemellichten maken","Zorg voor de aarde","De zee scheiden"],1]
+]
+const QUESTIONS_2 := [
+    ["Op welke dag rustte YaHUaH?",["De eerste dag","De zevende dag","De vierde dag"],1],
+    ["Waaruit werd de mens gevormd?",["Uit water","Uit hout","Uit het stof van de aarde"],2],
+    ["Wat bevloeide de tuin?",["Een rivier","Een vuur","Een wolk van stof"],0],
+    ["Welke opdracht kreeg de mens in de tuin?",["Een stad bouwen","De tuin bewerken en bewaren","De hemellichten maken"],1],
+    ["Wat deed de mens met de dieren?",["Hij bouwde een poort","Hij maakte de zee","Hij gaf ze namen"],2]
+]
+const CAMPAIGN_PATH := "user://scripture_campaign_v9.cfg"
+var chapter := 1
+var passages: Array = PASSAGES_1
+var questions: Array = QUESTIONS_1
+var question_index := 0
+var quiz_title: Label
+var quiz_reference: Label
+var quiz_question: Label
+var answer_buttons: Array[Button] = []
+var review_panel: Panel
+var review_text: Label
+var review_reference: Label
+var review_status: Label
+var next_chapter_button: Button
+var chapter_one_button: Button
+var chapter_heading: Label
+var journal_title: Label
+var journal_scroll: ScrollContainer
+var changing_chapter := false
 # Audio is optional: never prevent the garden from loading if a file is missing.
 const GOLD := Color("eac778")
 const SAVE_PATH := "user://barashyt1_v4.cfg"
@@ -25,7 +66,7 @@ var stone: StandardMaterial3D
 var unlocked_light: MeshInstance3D
 var barrier: StaticBody3D
 var found: Array[int] = []
-var journal: PanelContainer
+var journal: Panel
 var journal_text: RichTextLabel
 var journal_buttons: Array[Button] = []
 var voice: AudioStreamPlayer
@@ -36,7 +77,8 @@ var narration_mode := 0
 var narration_config := "user://voice_v5.cfg"
 var quiz: Panel
 var gate_action: Button
-const QUIZ_SIZE := Vector2(560, 344)
+const QUIZ_SIZE := Vector2(640, 400)
+const JOURNAL_SIZE := Vector2(640, 450)
 var quiz_result: Label
 var quiz_open := false
 var quiz_solved := false
@@ -45,6 +87,7 @@ var player: CharacterBody3D
 var layer: CanvasLayer
 
 func _ready() -> void:
+    _load_campaign()
     player = get_node("Player") as CharacterBody3D
     var environment := Node3D.new()
     environment.name = "GardenEnvironment"
@@ -62,6 +105,8 @@ func _ready() -> void:
     add_child(voice)
     _load_progress()
     _make_world()
+    if chapter == 2:
+        _make_chapter_two_landmarks()
     _make_ui()
     _refresh_ui()
     _refresh_gate()
@@ -104,7 +149,8 @@ func _make_ui() -> void:
     credit.add_theme_color_override("font_color",GOLD)
     stack.add_child(credit)
     var heading := Label.new()
-    heading.text = "BARASHYT 1  |  In het begin"
+    chapter_heading = heading
+    heading.text = "BARASHYT 1  |  In het begin" if chapter == 1 else "BARASHYT 2  |  De tuin van Adan"
     heading.add_theme_font_size_override("font_size",21)
     heading.add_theme_color_override("font_color",Color("fff1ce"))
     stack.add_child(heading)
@@ -134,28 +180,43 @@ func _make_ui() -> void:
     gate_action.pressed.connect(_open_gate_quiz)
     stack.add_child(gate_action)
     gate_action.hide()
+    next_chapter_button = _button("Begin Barashyt 2  ▶")
+    next_chapter_button.pressed.connect(_begin_chapter_two)
+    stack.add_child(next_chapter_button)
+    next_chapter_button.hide()
+    chapter_one_button = _button("Terug naar Barashyt 1")
+    chapter_one_button.pressed.connect(_change_chapter.bind(1))
+    stack.add_child(chapter_one_button)
+    chapter_one_button.visible = chapter == 2
     _make_journal()
     _make_quiz()
+    _make_review()
     get_viewport().size_changed.connect(_layout_modals)
     _layout_modals()
 
 func _make_journal() -> void:
-    journal = PanelContainer.new()
+    journal = Panel.new()
+    journal.name = "TorahJournalV9"
+    journal.mouse_filter = Control.MOUSE_FILTER_STOP
     journal.add_theme_stylebox_override("panel",_panel_style(Color("1c1429"),GOLD))
     layer.add_child(journal)
     var scroller := ScrollContainer.new()
     scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     journal.add_child(scroller)
+    journal_scroll = scroller
+    scroller.position = Vector2(14,12)
+    scroller.size = JOURNAL_SIZE - Vector2(28,24)
     var stack := VBoxContainer.new()
     stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     scroller.add_child(stack)
     var title := Label.new()
-    title.text = "TORAH  |  Verzamelde Schriftrollen"
+    journal_title = title
+    title.text = "TORAH  |  Barashyt %d" % chapter
     title.add_theme_font_size_override("font_size",22)
     title.add_theme_color_override("font_color",GOLD)
     stack.add_child(title)
     journal_text = RichTextLabel.new()
-    journal_text.custom_minimum_size.y = 145
+    journal_text.custom_minimum_size.y = 205
     journal_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
     journal_text.add_theme_font_size_override("normal_font_size",16)
     stack.add_child(journal_text)
@@ -199,35 +260,28 @@ func _make_journal() -> void:
 # a hidden container can calculate its minimum height at an almost zero width.
 func _make_quiz() -> void:
     quiz = Panel.new()
-    quiz.name = "GateQuizV81"
+    quiz.name = "GateQuizV9"
     quiz.mouse_filter = Control.MOUSE_FILTER_STOP
     quiz.add_theme_stylebox_override("panel",_panel_style(Color("1c1429"),GOLD))
     layer.add_child(quiz)
     quiz.size = QUIZ_SIZE
-    var title := _quiz_label("DE GOUDEN POORT",22,GOLD,Vector2(18,12),Vector2(524,32))
-    title.name = "QuizTitle"
-    _quiz_label("Kennisproef  •  Barashyt 1:3–5",15,Color("e2ce9b"),Vector2(18,44),Vector2(524,24))
-    _quiz_label("Wat scheidde YaHUaH op de eerste dag?",19,Color("fff1ce"),Vector2(18,77),Vector2(524,30))
-    var answers := ["Licht en duisternis","Land en zee","Vogels en vissen"]
-    for i in range(answers.size()):
-        var answer := _button(answers[i])
-        answer.name = "Answer%d" % i
-        answer.add_theme_font_size_override("font_size",18)
-        quiz.add_child(answer)
-        answer.position = Vector2(32,113+float(i)*44.0)
-        answer.size = Vector2(496,40)
-        answer.pressed.connect(_answer.bind(i))
-    quiz_result = _quiz_label("Kies het juiste antwoord.",15,Color("f4d18a"),Vector2(18,248),Vector2(524,31))
-    quiz_result.name = "QuizResult"
-    var back := _button("Terug naar de tuin")
-    back.name = "BackToGarden"
-    quiz.add_child(back)
-    back.position = Vector2(110,289)
-    back.size = Vector2(340,42)
+    quiz_title = _fixed_label(quiz,"DE GOUDEN POORT",23,GOLD,Vector2(20,12),Vector2(600,32))
+    quiz_reference = _fixed_label(quiz,"",15,Color("e2ce9b"),Vector2(20,45),Vector2(600,25))
+    quiz_question = _fixed_label(quiz,"",19,Color("fff1ce"),Vector2(20,75),Vector2(600,52))
+    for i in range(3):
+        var b := _fixed_button(quiz,"",Vector2(32,132+i*48),Vector2(576,43))
+        b.name = "Answer%d" % i
+        b.pressed.connect(_answer.bind(i))
+        answer_buttons.append(b)
+    quiz_result = _fixed_label(quiz,"",15,Color("f4d18a"),Vector2(20,278),Vector2(600,42))
+    var review := _fixed_button(quiz,"Lees / beluister Schriftrol",Vector2(24,337),Vector2(340,48))
+    review.name = "ReviewScroll"
+    review.pressed.connect(_open_review)
+    var back := _fixed_button(quiz,"Terug naar tuin",Vector2(376,337),Vector2(240,48))
     back.pressed.connect(_close_quiz)
     quiz.hide()
 
-func _quiz_label(caption: String,font_size: int,color: Color,p: Vector2,extent: Vector2) -> Label:
+func _fixed_label(parent: Control,caption: String,font_size: int,color: Color,p: Vector2,extent: Vector2) -> Label:
     var item := Label.new()
     item.text = caption
     item.add_theme_font_size_override("font_size",font_size)
@@ -235,24 +289,84 @@ func _quiz_label(caption: String,font_size: int,color: Color,p: Vector2,extent: 
     item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     item.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     item.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    quiz.add_child(item)
+    parent.add_child(item)
     item.position = p
     item.size = extent
+    item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     return item
 
-func _layout_modals() -> void:
+func _fixed_button(parent: Control,caption: String,p: Vector2,extent: Vector2) -> Button:
+    var b := _button(caption)
+    parent.add_child(b)
+    b.position = p
+    b.size = extent
+    return b
+
+func _make_review() -> void:
+    review_panel = Panel.new()
+    review_panel.name = "ScrollReviewV9"
+    review_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+    review_panel.add_theme_stylebox_override("panel",_panel_style(Color("1c1429"),GOLD))
+    layer.add_child(review_panel)
+    review_panel.size = QUIZ_SIZE
+    _fixed_label(review_panel,"TORAH  |  SCHRIFTROL HERHALEN",22,GOLD,Vector2(18,14),Vector2(604,40))
+    review_reference = _fixed_label(review_panel,"",17,Color("e2ce9b"),Vector2(18,60),Vector2(604,32))
+    review_text = _fixed_label(review_panel,"",20,Color("fff1ce"),Vector2(28,104),Vector2(584,145))
+    review_status = _fixed_label(review_panel,"Nederlandse samenvatting",14,Color("e2ce9b"),Vector2(18,254),Vector2(604,34))
+    var listen := _fixed_button(review_panel,"▶ Beluister opnieuw",Vector2(26,299),Vector2(290,44))
+    listen.pressed.connect(_listen_review)
+    var stop := _fixed_button(review_panel,"Stop audio",Vector2(326,299),Vector2(288,44))
+    stop.pressed.connect(_stop_narration)
+    var back := _fixed_button(review_panel,"Terug naar dezelfde vraag",Vector2(130,352),Vector2(380,38))
+    back.pressed.connect(_return_to_question)
+    review_panel.hide()
+
+func _render_question() -> void:
+    var item: Array = questions[question_index]
+    quiz_title.text = "DE GOUDEN POORT  |  %d / %d" % [question_index+1,questions.size()]
+    quiz_reference.text = "Schriftrol %d  •  %s" % [question_index+1,str(passages[question_index]).get_slice(" — ",0)]
+    quiz_question.text = str(item[0])
+    for i in range(3):
+        answer_buttons[i].text = str(item[1][i])
+    quiz_result.text = "Kies het juiste antwoord."
+
+func _open_review() -> void:
+    if not quiz_open or not found.has(question_index):
+        return
+    review_reference.text = "Schriftrol %d  •  %s" % [question_index+1,str(passages[question_index]).get_slice(" — ",0)]
+    review_text.text = str(passages[question_index]).get_slice(" — ",1)
+    review_status.text = "Nederlandse samenvatting • Tik op beluisteren."
+    quiz.hide()
+    review_panel.show()
+    _layout_gate_quiz()
+
+func _listen_review() -> void:
+    var previous_mode := narration_mode
+    if narration_mode == 2:
+        narration_mode = 0
+    _play_scroll(question_index)
+    narration_mode = previous_mode
+
+func _return_to_question() -> void:
+    _stop_narration()
+    review_panel.hide()
+    quiz.show()
+    quiz_result.text = "Probeer dezelfde vraag opnieuw."
+
+func _fit_modal(panel: Control,design_size: Vector2) -> void:
     var screen := get_viewport().get_visible_rect().size
-    var panel_size := Vector2(minf(screen.x-24,610),minf(screen.y-24,430))
-    journal.size = panel_size
-    journal.position = (screen-journal.size)*0.5
+    var factor := maxf(0.05,minf(1.7,minf((screen.x-32.0)/design_size.x,(screen.y-32.0)/design_size.y)))
+    panel.size = design_size
+    panel.scale = Vector2.ONE*factor
+    panel.position = (screen-design_size*factor)*0.5
+
+func _layout_modals() -> void:
+    _fit_modal(journal,JOURNAL_SIZE)
     _layout_gate_quiz()
 
 func _layout_gate_quiz() -> void:
-    var screen := get_viewport().get_visible_rect().size
-    var factor := maxf(0.05,minf(1.7,minf((screen.x-32.0)/QUIZ_SIZE.x,(screen.y-32.0)/QUIZ_SIZE.y)))
-    quiz.size = QUIZ_SIZE
-    quiz.scale = Vector2.ONE*factor
-    quiz.position = (screen-QUIZ_SIZE*factor)*0.5
+    _fit_modal(quiz,QUIZ_SIZE)
+    _fit_modal(review_panel,QUIZ_SIZE)
 
 func _near_gate() -> bool:
     return player.global_position.distance_to(gate.global_position)<2.7
@@ -263,38 +377,43 @@ func _open_gate_quiz() -> void:
     gate_hint_shown = true
     quiz_open = true
     _stop_narration()
-    quiz_result.text = "Kies het juiste antwoord."
+    _render_question()
     _layout_gate_quiz()
     quiz.show()
     gate_action.hide()
-    player.set("controls_locked",true)
-    player.velocity.x = 0.0
-    player.velocity.z = 0.0
+    _lock_controls(true)
+
+func _lock_controls(locked: bool) -> void:
+    player.set("controls_locked",locked)
+    if locked:
+        player.velocity.x = 0.0
+        player.velocity.z = 0.0
     var touch := get_node_or_null("TouchLayer/TouchControls") as Control
     if touch != null:
-        if touch.has_method("_release_stick"):
+        if locked and touch.has_method("_release_stick"):
             touch.call("_release_stick")
-        touch.set_process_input(false)
-        touch.hide()
+        touch.set_process_input(not locked)
+        touch.visible = not locked
 
 func _open_journal() -> void:
     if quiz_open:
         return
     _refresh_journal()
     _refresh_voice_choices()
+    _layout_modals()
     journal.show()
-    player.set("controls_locked",true)
+    _lock_controls(true)
 
 func _close_journal() -> void:
     journal.hide()
-    player.set("controls_locked",false)
+    _lock_controls(false)
 
 func _refresh_journal() -> void:
     journal_text.clear()
     journal_text.add_text("Nederlandse samenvattingen — geen letterlijke Schriftvertaling.\n\n")
     for i in range(5):
         journal_buttons[i].disabled = not found.has(i)
-        journal_text.add_text((PASSAGES[i] if found.has(i) else "Schriftrol %d — Nog te ontdekken"%(i+1))+"\n\n")
+        journal_text.add_text((passages[i] if found.has(i) else "Schriftrol %d — Nog te ontdekken"%(i+1))+"\n\n")
 
 func _refresh_voice_choices() -> void:
     if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
@@ -346,7 +465,7 @@ func _play_scroll(i: int) -> void:
         return
     # Prefer individually recorded narration files if the owner adds them later.
     if narration_mode!=1:
-        var recorded_path := "res://voice_%d.ogg" % (i+1)
+        var recorded_path := ("res://voice_%d.ogg" if chapter == 1 else "res://voice_b2_%d.ogg") % (i+1)
         if ResourceLoader.exists(recorded_path):
             var recording := load(recorded_path) as AudioStream
             if recording!=null:
@@ -358,12 +477,12 @@ func _play_scroll(i: int) -> void:
                 _refresh_voice_choices()
             if not narration_ids.is_empty():
                 var index := clampi(narration_mode-3,0,narration_ids.size()-1)
-                var spoken: String = str(PASSAGES[i]).get_slice(" — ",1)
+                var spoken: String = str(passages[i]).get_slice(" — ",1)
                 DisplayServer.tts_speak(spoken,narration_ids[index],90,1.0,0.94,i,true)
                 return
     # Always retain the working bundled narration as a fallback.
-    var path := "res://scroll_%d.ogg" % (i+1)
-    if not ResourceLoader.exists(path):
+    var path := ("res://scroll_%d.ogg" if chapter == 1 else "res://b2_scroll_%d.ogg") % (i+1)
+    if chapter == 1 and not ResourceLoader.exists(path):
         path = "res://audio/scroll_%d.ogg" % (i+1)
     if not ResourceLoader.exists(path):
         push_warning("Scroll audio not found: " + path)
@@ -376,6 +495,8 @@ func _play_scroll(i: int) -> void:
     voice.play()
 
 func _on_protect_pressed() -> void:
+    if quiz_open or journal.visible or changing_chapter:
+        return
     player.call("activate_shield")
     var active: bool = player.get("shield_active")
     shield_button.text = "Torah • Actief" if active else "Torah • Bescherming"
@@ -411,6 +532,8 @@ func _cylinder(parent: Node3D,p: Vector3,r: float,h: float,m: Material) -> MeshI
 
 func _make_world() -> void:
     var locations := [Vector3(-5,1.05,4),Vector3(5,1.05,0),Vector3(-8,1.05,-5),Vector3(8,1.05,-3),Vector3(0,1.05,-8)]
+    if chapter == 2:
+        locations = [Vector3(-3.5,1.05,7),Vector3(-5,1.05,-1),Vector3(10,1.05,-3),Vector3(4,1.05,3),Vector3(0,1.05,-8)]
     var ink := _mat(Color("866b47"),0,1)
     var glow := _mat(Color("ffe1a0"),0,0.4)
     glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -493,7 +616,7 @@ func _decorate_gate() -> void:
         var jewel := _box(gate,Vector3(cos(a)*1.88,3.48+sin(a)*1.88,0.40),Vector3(0.11,0.13,0.09),dark_gold if j%2==0 else ivory)
         jewel.rotation.z = a
     var plaque := Label3D.new()
-    plaque.text = "BARASHYT"
+    plaque.text = "BARASHYT %d" % chapter
     plaque.font_size = 70
     plaque.pixel_size = 0.005
     plaque.modulate = Color("fff0b5")
@@ -505,8 +628,9 @@ func _refresh_ui() -> void:
     collected = found.size()
     label.text = "Schriftrollen  %d / 5" % collected
     progress.value = collected
+    next_chapter_button.visible = chapter == 1 and completed
     if completed:
-        message.text = "Barashyt 1 voltooid. Je kunt de tuin blijven verkennen."
+        message.text = "Barashyt 1 voltooid! Begin Barashyt 2." if chapter == 1 else "Barashyt 2 voltooid! Je kunt verder verkennen."
     elif quiz_solved:
         message.text = "De poort is geopend. Loop erdoorheen."
     elif collected == 5:
@@ -521,7 +645,7 @@ func _refresh_gate() -> void:
     barrier.set_deferred("collision_mask",0 if quiz_solved else 1)
 
 func _process(delta: float) -> void:
-    if not is_instance_valid(player) or not is_instance_valid(gate) or not is_instance_valid(journal):
+    if changing_chapter or not is_instance_valid(player) or not is_instance_valid(gate) or not is_instance_valid(journal):
         return
     elapsed += delta
     for scroll in scrolls.duplicate():
@@ -544,16 +668,25 @@ func _process(delta: float) -> void:
     gate_action.visible = can_open
     if can_open and not gate_hint_shown:
         _open_gate_quiz()
-    if quiz_solved and not completed and absf(player.global_position.x)<1.3 and player.global_position.z < -11.3 and player.global_position.z > -13.0:
+    if quiz_solved and not completed and not journal.visible and absf(player.global_position.x)<1.3 and player.global_position.z < -11.3 and player.global_position.z > -13.0:
         completed = true
         _refresh_ui()
         _save_progress()
+        if chapter == 1:
+            _begin_chapter_two()
 
 func _answer(i: int) -> void:
-    if not quiz_open or collected!=5 or quiz_solved:
+    if not quiz_open or collected != 5 or quiz_solved or review_panel.visible:
         return
-    if i != 0:
-        quiz_result.text = "Lees Schriftrol 1 opnieuw en probeer nog eens."
+    var item: Array = questions[question_index]
+    if i != int(item[2]):
+        quiz_result.text = "Nog niet juist. Lees of beluister Schriftrol %d." % (question_index+1)
+        return
+    question_index += 1
+    if question_index < questions.size():
+        _save_progress()
+        _render_question()
+        quiz_result.text = "Correct! Beantwoord de volgende vraag."
         return
     quiz_solved = true
     _close_quiz()
@@ -564,23 +697,79 @@ func _answer(i: int) -> void:
 func _close_quiz() -> void:
     quiz_open = false
     quiz.hide()
-    player.set("controls_locked",false)
-    var touch := get_node_or_null("TouchLayer/TouchControls") as Control
-    if touch != null:
-        touch.set_process_input(true)
-        touch.show()
-    gate_action.visible = not quiz_solved and collected==5 and _near_gate()
+    review_panel.hide()
+    _stop_narration()
+    _lock_controls(false)
+    gate_action.visible = not quiz_solved and collected == 5 and _near_gate()
+
+func _chapter_save_path() -> String:
+    return SAVE_PATH if chapter == 1 else "user://barashyt2_v9.cfg"
+
+func _load_campaign() -> void:
+    var cfg := ConfigFile.new()
+    if cfg.load(CAMPAIGN_PATH) == OK:
+        chapter = clampi(int(cfg.get_value("campaign","chapter",1)),1,2)
+    passages = PASSAGES_1 if chapter == 1 else PASSAGES_2
+    questions = QUESTIONS_1 if chapter == 1 else QUESTIONS_2
+
+func _begin_chapter_two() -> void:
+    if chapter == 1 and completed:
+        _change_chapter(2)
+
+func _change_chapter(target: int) -> void:
+    if changing_chapter or quiz_open or journal.visible or target == chapter or target < 1 or target > 2:
+        return
+    if target == 2 and not completed:
+        return
+    var cfg := ConfigFile.new()
+    cfg.set_value("campaign","chapter",target)
+    if cfg.save(CAMPAIGN_PATH) != OK:
+        message.text = "Hoofdstuk kon niet worden opgeslagen. Probeer opnieuw."
+        return
+    changing_chapter = true
+    _stop_narration()
+    _lock_controls(true)
+    call_deferred("_reload_for_chapter")
+
+func _reload_for_chapter() -> void:
+    var result := get_tree().reload_current_scene()
+    if result != OK:
+        changing_chapter = false
+        _lock_controls(false)
+        message.text = "Hoofdstuk kon niet worden geopend. Probeer opnieuw."
+
+func _make_chapter_two_landmarks() -> void:
+    # Reuse the V8 terrain; give the chapter five separate teaching locations.
+    var points := [Vector3(-3.5,0,7),Vector3(-5,0,-1),Vector3(10,0,-3),Vector3(4,0,3),Vector3(0,0,-8)]
+    var names := ["De zevende dag","Stof en levensadem","De rivier van Adan","De tuin bewaren","De dieren een naam geven"]
+    var marker_mat := _mat(Color("a68a62"),0.0,0.78)
+    for i in range(points.size()):
+        var p: Vector3 = points[i]
+        var base := Node3D.new()
+        add_child(base)
+        base.position = p
+        _cylinder(base,Vector3(0,0.045,0),0.65,0.09,marker_mat)
+        var tag := Label3D.new()
+        tag.text = names[i]
+        tag.font_size = 40
+        tag.pixel_size = 0.007
+        tag.outline_size = 8
+        tag.modulate = GOLD
+        tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+        tag.position = Vector3(0,2.0,0)
+        base.add_child(tag)
 
 func _save_progress() -> void:
     var cfg := ConfigFile.new()
     cfg.set_value("chapter","found",found)
     cfg.set_value("chapter","quiz_solved",quiz_solved)
     cfg.set_value("chapter","completed",completed)
-    cfg.save(SAVE_PATH)
+    cfg.set_value("chapter","question_index",question_index)
+    cfg.save(_chapter_save_path())
 
 func _load_progress() -> void:
     var cfg := ConfigFile.new()
-    if cfg.load(SAVE_PATH)!=OK:
+    if cfg.load(_chapter_save_path())!=OK:
         return
     var ids: Variant = cfg.get_value("chapter","found",[])
     if ids is Array:
@@ -589,8 +778,10 @@ func _load_progress() -> void:
                 found.append(id)
     quiz_solved = found.size()==5 and bool(cfg.get_value("chapter","quiz_solved",false))
     completed = quiz_solved and bool(cfg.get_value("chapter","completed",false))
+    question_index = clampi(int(cfg.get_value("chapter","question_index",0)),0,questions.size()-1) if found.size()==5 and not quiz_solved else 0
 
 func _reset_chapter() -> void:
-    if FileAccess.file_exists(SAVE_PATH):
-        DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+    var path := _chapter_save_path()
+    if FileAccess.file_exists(path):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
     get_tree().reload_current_scene()
