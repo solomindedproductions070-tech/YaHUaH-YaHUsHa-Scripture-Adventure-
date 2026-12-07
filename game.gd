@@ -7,7 +7,7 @@ const PASSAGES := [
     "Barashyt 1:20–25 — Waterdieren, vogels en landdieren worden geschapen.",
     "Barashyt 1:26–31 — De mens wordt geschapen en krijgt verantwoordelijkheid voor de aarde."
 ]
-const VOICES := [preload("res://audio/scroll_1.ogg"),preload("res://audio/scroll_2.ogg"),preload("res://audio/scroll_3.ogg"),preload("res://audio/scroll_4.ogg"),preload("res://audio/scroll_5.ogg")]
+# Audio is optional: never prevent the garden from loading if a file is missing.
 const GOLD := Color("eac778")
 const SAVE_PATH := "user://barashyt1_v4.cfg"
 var collected := 0
@@ -216,7 +216,17 @@ func _refresh_journal() -> void:
 func _play_scroll(i: int) -> void:
     if not found.has(i):
         return
-    voice.stream = VOICES[i]
+    var path := "res://scroll_%d.ogg" % (i+1)
+    if not ResourceLoader.exists(path):
+        path = "res://audio/scroll_%d.ogg" % (i+1)
+    if not ResourceLoader.exists(path):
+        push_warning("Scroll audio not found: " + path)
+        return
+    var stream := load(path) as AudioStream
+    if stream == null:
+        push_warning("Scroll audio could not be loaded: " + path)
+        return
+    voice.stream = stream
     voice.play()
 
 func _on_protect_pressed() -> void:
@@ -340,7 +350,7 @@ func _refresh_gate() -> void:
     barrier.set_deferred("collision_mask",0 if quiz_solved else 1)
 
 func _process(delta: float) -> void:
-    if not is_instance_valid(player):
+    if not is_instance_valid(player) or not is_instance_valid(gate) or not is_instance_valid(journal):
         return
     elapsed += delta
     for scroll in scrolls.duplicate():
