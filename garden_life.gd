@@ -48,6 +48,14 @@ func _ready() -> void:
         birds.append(_winged(false,i))
     for i in range(9):
         butterflies.append(_winged(true,i))
+    # V8 scenery is optional; the proven V7 garden survives a missing upgrade asset.
+    if ResourceLoader.exists("res://v8_world.gd"):
+        var scenery_script := load("res://v8_world.gd") as Script
+        if scenery_script != null:
+            var scenery := Node3D.new()
+            scenery.name = "V8World"
+            scenery.set_script(scenery_script)
+            add_child(scenery)
 
 func _add_trunk_collision(inst: MeshInstance3D) -> void:
     # Match the wide lower trunk segments of the existing procedural trees.
