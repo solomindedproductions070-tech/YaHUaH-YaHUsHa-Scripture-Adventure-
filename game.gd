@@ -34,7 +34,9 @@ var narration_ids: PackedStringArray = []
 var narration_status: Label
 var narration_mode := 0
 var narration_config := "user://voice_v5.cfg"
-var quiz: PanelContainer
+var quiz: Panel
+var gate_action: Button
+const QUIZ_SIZE := Vector2(560, 344)
 var quiz_result: Label
 var quiz_open := false
 var quiz_solved := false
@@ -128,6 +130,10 @@ func _make_ui() -> void:
     var book := _button("Torah • Schriftboek")
     book.pressed.connect(_open_journal)
     stack.add_child(book)
+    gate_action = _button("Open kennisproef")
+    gate_action.pressed.connect(_open_gate_quiz)
+    stack.add_child(gate_action)
+    gate_action.hide()
     _make_journal()
     _make_quiz()
     get_viewport().size_changed.connect(_layout_modals)
@@ -189,41 +195,87 @@ func _make_journal() -> void:
     stack.add_child(reset)
     journal.hide()
 
+# Fixed-size design canvas. Avoid wrapped Labels in auto-sizing containers:
+# a hidden container can calculate its minimum height at an almost zero width.
 func _make_quiz() -> void:
-    quiz = PanelContainer.new()
+    quiz = Panel.new()
+    quiz.name = "GateQuizV81"
+    quiz.mouse_filter = Control.MOUSE_FILTER_STOP
     quiz.add_theme_stylebox_override("panel",_panel_style(Color("1c1429"),GOLD))
     layer.add_child(quiz)
-    var stack := VBoxContainer.new()
-    quiz.add_child(stack)
-    var title := Label.new()
-    title.text = "DE GOUDEN POORT  |  Kennisproef"
-    title.add_theme_font_size_override("font_size",22)
-    title.add_theme_color_override("font_color",GOLD)
-    stack.add_child(title)
-    var question := Label.new()
-    question.text = "Wat scheidde YaHUaH op de eerste dag? (Barashyt 1:3–5)"
-    question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    stack.add_child(question)
+    quiz.size = QUIZ_SIZE
+    var title := _quiz_label("DE GOUDEN POORT",22,GOLD,Vector2(18,12),Vector2(524,32))
+    title.name = "QuizTitle"
+    _quiz_label("Kennisproef  •  Barashyt 1:3–5",15,Color("e2ce9b"),Vector2(18,44),Vector2(524,24))
+    _quiz_label("Wat scheidde YaHUaH op de eerste dag?",19,Color("fff1ce"),Vector2(18,77),Vector2(524,30))
     var answers := ["Licht en duisternis","Land en zee","Vogels en vissen"]
     for i in range(answers.size()):
-        var b := _button(answers[i])
-        b.pressed.connect(_answer.bind(i))
-        stack.add_child(b)
-    quiz_result = Label.new()
-    quiz_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    stack.add_child(quiz_result)
+        var answer := _button(answers[i])
+        answer.name = "Answer%d" % i
+        answer.add_theme_font_size_override("font_size",18)
+        quiz.add_child(answer)
+        answer.position = Vector2(32,113+float(i)*44.0)
+        answer.size = Vector2(496,40)
+        answer.pressed.connect(_answer.bind(i))
+    quiz_result = _quiz_label("Kies het juiste antwoord.",15,Color("f4d18a"),Vector2(18,248),Vector2(524,31))
+    quiz_result.name = "QuizResult"
     var back := _button("Terug naar de tuin")
+    back.name = "BackToGarden"
+    quiz.add_child(back)
+    back.position = Vector2(110,289)
+    back.size = Vector2(340,42)
     back.pressed.connect(_close_quiz)
-    stack.add_child(back)
     quiz.hide()
+
+func _quiz_label(caption: String,font_size: int,color: Color,p: Vector2,extent: Vector2) -> Label:
+    var item := Label.new()
+    item.text = caption
+    item.add_theme_font_size_override("font_size",font_size)
+    item.add_theme_color_override("font_color",color)
+    item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    item.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    item.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    quiz.add_child(item)
+    item.position = p
+    item.size = extent
+    return item
 
 func _layout_modals() -> void:
     var screen := get_viewport().get_visible_rect().size
     var panel_size := Vector2(minf(screen.x-24,610),minf(screen.y-24,430))
     journal.size = panel_size
     journal.position = (screen-journal.size)*0.5
-    quiz.size = Vector2(minf(screen.x-24,540),minf(screen.y-24,320))
-    quiz.position = (screen-quiz.size)*0.5
+    _layout_gate_quiz()
+
+func _layout_gate_quiz() -> void:
+    var screen := get_viewport().get_visible_rect().size
+    var factor := maxf(0.05,minf(1.7,minf((screen.x-32.0)/QUIZ_SIZE.x,(screen.y-32.0)/QUIZ_SIZE.y)))
+    quiz.size = QUIZ_SIZE
+    quiz.scale = Vector2.ONE*factor
+    quiz.position = (screen-QUIZ_SIZE*factor)*0.5
+
+func _near_gate() -> bool:
+    return player.global_position.distance_to(gate.global_position)<2.7
+
+func _open_gate_quiz() -> void:
+    if quiz_solved or quiz_open or collected!=5 or journal.visible or not _near_gate():
+        return
+    gate_hint_shown = true
+    quiz_open = true
+    _stop_narration()
+    quiz_result.text = "Kies het juiste antwoord."
+    _layout_gate_quiz()
+    quiz.show()
+    gate_action.hide()
+    player.set("controls_locked",true)
+    player.velocity.x = 0.0
+    player.velocity.z = 0.0
+    var touch := get_node_or_null("TouchLayer/TouchControls") as Control
+    if touch != null:
+        if touch.has_method("_release_stick"):
+            touch.call("_release_stick")
+        touch.set_process_input(false)
+        touch.hide()
 
 func _open_journal() -> void:
     if quiz_open:
@@ -485,23 +537,23 @@ func _process(delta: float) -> void:
             _play_scroll(id)
             if collected<5:
                 message.text = "Schriftrol %d gevonden. Lees of luister in je Torah."%(id+1)
-    var near_gate := player.global_position.distance_to(gate.global_position)<2.7
+    var near_gate := _near_gate()
     if not near_gate:
         gate_hint_shown = false
-    if near_gate and not journal.visible and not quiz_open and not gate_hint_shown and collected==5 and not quiz_solved:
-        gate_hint_shown = true
-        quiz_open = true
-        quiz_result.text = ""
-        quiz.show()
-        player.set("controls_locked",true)
+    var can_open := near_gate and not journal.visible and not quiz_open and collected==5 and not quiz_solved
+    gate_action.visible = can_open
+    if can_open and not gate_hint_shown:
+        _open_gate_quiz()
     if quiz_solved and not completed and absf(player.global_position.x)<1.3 and player.global_position.z < -11.3 and player.global_position.z > -13.0:
         completed = true
         _refresh_ui()
         _save_progress()
 
 func _answer(i: int) -> void:
+    if not quiz_open or collected!=5 or quiz_solved:
+        return
     if i != 0:
-        quiz_result.text = "Lees Schriftrol 1 opnieuw en probeer het nog eens."
+        quiz_result.text = "Lees Schriftrol 1 opnieuw en probeer nog eens."
         return
     quiz_solved = true
     _close_quiz()
@@ -513,6 +565,11 @@ func _close_quiz() -> void:
     quiz_open = false
     quiz.hide()
     player.set("controls_locked",false)
+    var touch := get_node_or_null("TouchLayer/TouchControls") as Control
+    if touch != null:
+        touch.set_process_input(true)
+        touch.show()
+    gate_action.visible = not quiz_solved and collected==5 and _near_gate()
 
 func _save_progress() -> void:
     var cfg := ConfigFile.new()
