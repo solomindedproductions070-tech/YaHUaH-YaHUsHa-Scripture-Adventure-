@@ -10,6 +10,10 @@ var knees: Array[Node3D] = []
 var materials: Dictionary = {}
 var fringes: Array[Node3D] = []
 var head: Node3D
+var rigged_character: Node3D
+var rig_animation: AnimationPlayer
+var rig_clips: Dictionary = {}
+var rig_current := ""
 const SKIN := Color("66402c")
 const ROBE := Color("35204f")
 const DARK := Color("291737")
@@ -17,6 +21,8 @@ const GOLD := Color("d3a94e")
 const HAIR := Color("21191b")
 
 func _ready() -> void:
+    if _try_v7_character():
+        return
     # Fitted torso, layered fabric panels and tapered hem.
     if not _model(self,"v6_robe.glb",Vector3.ZERO):
         _robe_mesh()
@@ -131,6 +137,9 @@ void fragment(){float thread=sin(UV.x*420.0)*sin(UV.y*620.0);float fold=0.86+0.1
     _taper(self,"Hem",Vector3(0,-0.56,0),0.35,0.36,0.035,GOLD,Vector3(1,1,0.67))
 
 func animate_walk(delta: float,movement: float,airborne: bool=false) -> void:
+    if is_instance_valid(rig_animation):
+        _animate_v7(movement,airborne)
+        return
     motion_time += delta*(2.0+minf(movement,1.65)*7.0)
     var sway := sin(motion_time)*0.43*movement
     left_leg.rotation.x = sway
@@ -224,3 +233,55 @@ func _model(parent: Node3D,filename: String,offset: Vector3) -> bool:
     instance.position = offset
     parent.add_child(instance)
     return true
+
+# V7 uses a single skinned body, with four embedded animation clips. If the
+# asset or a clip fails to load, leave the original V6 character untouched.
+func _try_v7_character() -> bool:
+    var path := "res://v7_traveller.glb"
+    if not ResourceLoader.exists(path):
+        return false
+    var packed := load(path) as PackedScene
+    if packed == null:
+        return false
+    var instance := packed.instantiate() as Node3D
+    if instance == null:
+        return false
+    var animation := instance.find_child("AnimationPlayer",true,false) as AnimationPlayer
+    if animation == null:
+        instance.free()
+        return false
+    var skeletons := instance.find_children("*","Skeleton3D",true,false)
+    if skeletons.is_empty():
+        instance.free()
+        return false
+    var clips: Dictionary = {}
+    for key in ["idle","walk","run","airborne"]:
+        for clip in animation.get_animation_list():
+            if str(clip).get_slice("/",str(clip).get_slice_count("/")-1).to_lower() == key:
+                clips[key] = clip
+                break
+        if not clips.has(key):
+            instance.free()
+            return false
+    rigged_character = instance
+    rig_animation = animation
+    rig_clips = clips
+    add_child(rigged_character)
+    for key in rig_clips:
+        var anim := rig_animation.get_animation(rig_clips[key])
+        if anim != null:
+            anim.loop_mode = Animation.LOOP_LINEAR
+    _animate_v7(0.0,false)
+    return true
+
+func _animate_v7(movement: float,airborne: bool) -> void:
+    var desired := "airborne" if airborne else ("idle" if movement<0.08 else ("run" if movement>1.16 else "walk"))
+    if desired != rig_current:
+        rig_current = desired
+        rig_animation.play(rig_clips[desired],0.18)
+    if desired == "walk":
+        rig_animation.speed_scale = clampf(movement,0.38,1.15)
+    elif desired == "run":
+        rig_animation.speed_scale = clampf(movement/1.45,0.8,1.25)
+    else:
+        rig_animation.speed_scale = 1.0

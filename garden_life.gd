@@ -25,8 +25,8 @@ func _ready() -> void:
     if env_root:
         for child in env_root.get_children():
             if child is WorldEnvironment and child.environment:
-                child.environment.fog_density = 0.0075
-                child.environment.ambient_light_energy = 0.58
+                child.environment.fog_density = 0.0095
+                child.environment.ambient_light_energy = 0.63
                 child.environment.fog_light_color = Color("91adc1")
             elif child is MeshInstance3D:
                 var existing := child as MeshInstance3D
@@ -36,9 +36,9 @@ func _ready() -> void:
                     existing.material_override = bark_material
     var sun := get_parent().get_node_or_null("Sun") as DirectionalLight3D
     if sun:
-        sun.light_energy = 1.10
-        sun.rotation_degrees = Vector3(-37,-34,0)
-        sun.light_color = Color("ffecd0")
+        sun.light_energy = 0.94
+        sun.rotation_degrees = Vector3(-42,-34,0)
+        sun.light_color = Color("fff1dc")
     _landscape_v6(env_root)
     _flowers()
     _spring()
@@ -294,7 +294,9 @@ func _flap(root: Node3D,t: float,amplitude: float) -> void:
 func _landscape_v6(env_root: Node) -> void:
     if env_root == null:
         return
-    var mountain_path := "res://v6_mountains.glb"
+    var mountain_path := "res://v7_mountains.glb"
+    if not ResourceLoader.exists(mountain_path):
+        mountain_path = "res://v6_mountains.glb"
     var mountain_scene: PackedScene = null
     if ResourceLoader.exists(mountain_path):
         mountain_scene = load(mountain_path) as PackedScene
@@ -320,7 +322,7 @@ varying vec3 wp;
 void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 p){vec2 i=floor(p);vec2 f=fract(p);vec2 u=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}
-void fragment(){vec2 p=wp.xz;float n=n2(p*0.7);float edge=abs(p.x+sin(p.y*0.22)*0.32)+(n-0.5)*0.44;float path=(1.0-smoothstep(1.05,1.66,edge))*smoothstep(-15.0,-13.0,p.y);vec3 grass=texture(ground_tex,p*0.63).rgb*mix(0.78,1.16,n);vec3 soil=texture(path_tex,p*0.75).rgb*mix(0.79,1.13,n2(p*1.1));float pebble=smoothstep(0.88,0.98,n2(p*19.0));soil=mix(soil,vec3(0.41,0.34,0.25),pebble*0.42);ALBEDO=mix(grass,soil,path);ROUGHNESS=0.93;}
+void fragment(){vec2 p=wp.xz;float n=n2(p*0.7);float edge=abs(p.x+sin(p.y*0.22)*0.32)+(n-0.5)*0.44;float path=(1.0-smoothstep(1.05,1.66,edge))*smoothstep(-15.0,-13.0,p.y);vec3 grass=texture(ground_tex,p*0.63).rgb*mix(0.66,0.98,n);vec3 soil=texture(path_tex,p*0.75).rgb*mix(0.72,1.02,n2(p*1.1));float pebble=smoothstep(0.88,0.98,n2(p*19.0));soil=mix(soil,vec3(0.41,0.34,0.25),pebble*0.42);ALBEDO=mix(grass,soil,path);ROUGHNESS=0.93;}
 """
     var material := ShaderMaterial.new()
     material.shader = shader
