@@ -22,7 +22,33 @@
     "name": "traveller",
     "seed": 14015,
     "ageYears": 43,
-    "outfit": "mindfront_kimono",
-    "outfitTint": "#43234F"
+    "outfit": "none",
+    "top": "long_tunic",
+    "bottom": "trousers",
+    "eyes": "blackbrown",
+    "accessories": [
+      "waist_sash",
+      "arm_guards"
+    ],
+    "garmentStyles": {
+      "long_tunic": {
+        "pattern": "solid",
+        "color": "#43234F",
+        "color2": "#B59A55"
+      },
+      "trousers": {
+        "pattern": "solid",
+        "color": "#28202E"
+      },
+      "waist_sash": {
+        "pattern": "solid",
+        "color": "#873C29"
+      },
+      "arm_guards": {
+        "pattern": "leather",
+        "color": "#B39146",
+        "color2": "#775A29"
+      }
+    }
   }
 }

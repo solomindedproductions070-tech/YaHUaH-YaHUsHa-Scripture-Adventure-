@@ -22,7 +22,27 @@
     "name": "adamah",
     "seed": 215,
     "ageYears": 31,
-    "outfit": "wdg_mycenaean_tunic",
-    "outfitTint": "#BAA27C"
+    "outfit": "none",
+    "top": "long_tunic",
+    "bottom": "trousers",
+    "eyes": "blackbrown",
+    "accessories": [
+      "waist_sash"
+    ],
+    "garmentStyles": {
+      "long_tunic": {
+        "pattern": "solid",
+        "color": "#BAA27C",
+        "color2": "#C9B89A"
+      },
+      "trousers": {
+        "pattern": "solid",
+        "color": "#817153"
+      },
+      "waist_sash": {
+        "pattern": "solid",
+        "color": "#655139"
+      }
+    }
   }
 }
