@@ -3,7 +3,10 @@ config_version=5
 [application]
 config/name="YaHUaH YaHUsHa Scripture Adventure"
 config/icon="res://v5_icon.png"
-run/main_scene="res://main.tscn"
+run/main_scene="res://adventure_menu.tscn"
+
+[autoload]
+AdventureRoute="*res://adventure_route.gd"
 
 [audio]
 general/text_to_speech=true
