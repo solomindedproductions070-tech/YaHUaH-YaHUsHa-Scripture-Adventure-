@@ -91,6 +91,9 @@ const QUIZ_SIZE := Vector2(640, 400)
 const JOURNAL_SIZE := Vector2(640, 450)
 var quiz_result: Label
 var quiz_open := false
+var verse_proof: CanvasLayer
+var proof_practice := false
+var proof_slot := 0
 var quiz_solved := false
 var gate_hint_shown := false
 var player: CharacterBody3D
@@ -222,6 +225,9 @@ func _make_ui() -> void:
     experience.pressed.connect(_open_verse_experience)
     experience.visible = chapter == 2
     stack.add_child(experience)
+    var practice := _button("Versfilm • camera en microfoon")
+    practice.pressed.connect(_open_verse_practice)
+    stack.add_child(practice)
     _make_journal()
     _make_quiz()
     _make_review()
@@ -412,13 +418,9 @@ func _open_gate_quiz() -> void:
     if quiz_solved or quiz_open or collected!=5 or journal.visible or not _near_gate():
         return
     gate_hint_shown = true
-    quiz_open = true
-    _stop_narration()
-    _render_question()
-    _layout_gate_quiz()
-    quiz.show()
-    gate_action.hide()
-    _lock_controls(true)
+    proof_practice = false
+    proof_slot = question_index
+    _start_verse_proof()
 
 func _lock_controls(locked: bool) -> void:
     player.set("controls_locked",locked)
@@ -689,6 +691,8 @@ func _refresh_gate() -> void:
 func _process(delta: float) -> void:
     if changing_chapter or not is_instance_valid(player) or not is_instance_valid(gate) or not is_instance_valid(journal):
         return
+    if quiz_open:
+        return
     if is_instance_valid(recap_panel) and recap_panel.visible:
         _tick_recap(delta)
         return
@@ -810,6 +814,7 @@ func _save_progress() -> void:
     cfg.set_value("chapter","completed",completed)
     cfg.set_value("chapter","recap_seen",recap_seen)
     cfg.set_value("chapter","question_index",question_index)
+    cfg.set_value("chapter","proof_version",16)
     cfg.save(_chapter_save_path())
 
 func _load_progress() -> void:
@@ -824,7 +829,7 @@ func _load_progress() -> void:
     quiz_solved = found.size()==5 and bool(cfg.get_value("chapter","quiz_solved",false))
     completed = quiz_solved and bool(cfg.get_value("chapter","completed",false))
     recap_seen = completed and bool(cfg.get_value("chapter","recap_seen",false))
-    question_index = clampi(int(cfg.get_value("chapter","question_index",0)),0,questions.size()-1) if found.size()==5 and not quiz_solved else 0
+    question_index = clampi(int(cfg.get_value("chapter","question_index",0)),0,questions.size()-1) if found.size()==5 and not quiz_solved and int(cfg.get_value("chapter","proof_version",0))==16 else 0
 
 func _reset_chapter() -> void:
     if chapter == 2 and FileAccess.file_exists("user://barashyt2_activities_v10.cfg"):
@@ -919,4 +924,53 @@ func _close_recap() -> void:
     hud.show()
     recap_finish.text = "Terug naar avontuur"
     _lock_controls(false)
+    _refresh_ui()
+
+func _open_verse_practice() -> void:
+    if quiz_open or journal.visible or recap_panel.visible or changing_chapter:
+        return
+    proof_practice = true
+    proof_slot = 0
+    _start_verse_proof()
+
+func _start_verse_proof() -> void:
+    quiz_open = true
+    _stop_narration()
+    hud.hide()
+    quiz.hide()
+    gate_action.hide()
+    _lock_controls(true)
+    if not is_instance_valid(verse_proof):
+        verse_proof = CanvasLayer.new()
+        verse_proof.set_script(preload("res://v16_proof.gd"))
+        add_child(verse_proof)
+        verse_proof.connect("passed",_verse_proof_passed)
+        verse_proof.connect("closed",_verse_proof_closed)
+    verse_proof.call("open_verse",chapter,proof_slot)
+
+func _verse_proof_passed() -> void:
+    if not quiz_open:
+        return
+    if not proof_practice:
+        question_index = proof_slot + 1
+        if question_index >= questions.size():
+            quiz_solved = true
+            _save_progress()
+            _verse_proof_closed()
+            _refresh_gate()
+            _refresh_ui()
+            return
+        _save_progress()
+    proof_slot += 1
+    if proof_slot >= 5:
+        _verse_proof_closed()
+        return
+    verse_proof.call_deferred("open_verse",chapter,proof_slot)
+
+func _verse_proof_closed() -> void:
+    if is_instance_valid(verse_proof):
+        verse_proof.call("dismiss")
+    quiz_open = false
+    hud.show()
+    _close_quiz()
     _refresh_ui()

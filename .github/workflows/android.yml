@@ -1,5 +1,5 @@
 
-name: Build Scripture Adventure Android APK V14
+name: Build Scripture Adventure Android APK V16
 
 on:
   push:
@@ -32,6 +32,12 @@ jobs:
           unzip -q Godot_v4.4.1-stable_linux.x86_64.zip
           sudo install -m 755 Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
 
+      - name: Generate original verse videos
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core
+          python3 v16_make_films.py
+
       - name: Import and check scripts
         run: |
           set -euo pipefail
@@ -52,6 +58,13 @@ jobs:
           timeout 120s godot --headless --path . --script res://verify_v13.gd 2>&1 | tee /tmp/game.log
           grep -q V13_SMOKE_OK /tmp/game.log
           if grep -Ei 'SCRIPT ERROR|Parse Error|V13_SMOKE_FAIL' /tmp/game.log; then exit 1; fi
+
+      - name: Verify verse videos and strict matching
+        run: |
+          set -euo pipefail
+          timeout 120s godot --headless --path . --script res://verify_v16.gd 2>&1 | tee /tmp/proof.log
+          grep -q V16_PROOF_OK /tmp/proof.log
+          if grep -Ei 'SCRIPT ERROR|Parse Error|V16_PROOF_FAIL' /tmp/proof.log; then exit 1; fi
 
       - name: Install Android export templates
         run: |
@@ -90,12 +103,15 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
+      - name: Install Android proof bridge
+        run: python3 v16_prepare_android.py
+
       - name: Build and verify APK
         run: |
           set -euxo pipefail
           mkdir -p build
 
-          timeout 300s godot --headless --verbose --path . --export-debug Android build/ScriptureAdventure.apk 2>&1 | tee /tmp/export.log
+          timeout 900s godot --headless --verbose --path . --export-debug Android build/ScriptureAdventure.apk 2>&1 | tee /tmp/export.log
 
           if grep -Ei 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/export.log; then exit 1; fi
 
@@ -105,7 +121,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScriptureAdventure-V14-Android-APK
+          name: ScriptureAdventure-V16-Android-APK
           path: build/ScriptureAdventure.apk
           if-no-files-found: error
           
