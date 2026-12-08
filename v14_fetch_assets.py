@@ -86,4 +86,7 @@ def main():
         if ROOT.exists(): shutil.rmtree(ROOT)
         shutil.copytree(dest,ROOT)
     print('V14_ASSETS_OK',flush=True)
-if __name__=='__main__': main()
+if __name__=='__main__':
+    main()
+    import v15_generate_humans
+    v15_generate_humans.main()

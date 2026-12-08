@@ -1,0 +1,29 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "params": {
+    "gender": 1,
+    "african": 1,
+    "asian": 0,
+    "caucasian": 0,
+    "muscle": 0.68,
+    "weight": 0.48,
+    "height": 0.58,
+    "proportions": 0.65,
+    "shoes": "sandals",
+    "hat": "none",
+    "rig": "game",
+    "weapon": "none",
+    "carry": "none",
+    "vehicle": "none",
+    "hair": "none",
+    "facialHair": "stubble",
+    "outfitPattern": "solid",
+    "detail": "medium",
+    "name": "traveller",
+    "seed": 14015,
+    "ageYears": 43,
+    "outfit": "mindfront_kimono",
+    "outfitTint": "#43234F"
+  }
+}

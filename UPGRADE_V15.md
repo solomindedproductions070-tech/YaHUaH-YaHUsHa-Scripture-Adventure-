@@ -1,0 +1,2 @@
+# V15 – Human character production
+Replaces V7 fallback with generated MakeHuman-based human models when available. CI checks both loaded models and their four animation clips before Android export. Distinct Adamah role model; all other campaign files preserved. The purple wrap outfit is an approximation of the supplied visual reference, not a bespoke historical costume; gold bracers, custom fringes and Torah prop are not yet integrated on the new rig. Android appearance and motion require device testing. No new films, OCR, voice recognition or full canon implemented here.

@@ -124,3 +124,17 @@ func _physics_process(delta: float) -> void:
         ring_time += delta
         for i in range(shield_rings.size()):
             shield_rings[i].rotation = Vector3(sin(ring_time*0.8+i)*0.65,ring_time*0.5+i*TAU/3.0,cos(ring_time*0.9+i)*0.75)
+
+# Preserve movement, camera and shield while taking a different story role.
+func set_character_role(role_name: String) -> void:
+    if role_name not in ["traveller","adamah"]:
+        return
+    var facing := visual.rotation.y
+    remove_child(visual)
+    visual.queue_free()
+    visual = Node3D.new()
+    visual.name = "CharacterVisual"
+    visual.set_script(preload("res://character_visual.gd"))
+    visual.set("visual_variant",role_name)
+    visual.rotation.y = facing
+    add_child(visual)

@@ -14,6 +14,8 @@ var rigged_character: Node3D
 var rig_animation: AnimationPlayer
 var rig_clips: Dictionary = {}
 var rig_current := ""
+var visual_variant := "traveller"
+var human_model_loaded := false
 const SKIN := Color("66402c")
 const ROBE := Color("35204f")
 const DARK := Color("291737")
@@ -21,6 +23,8 @@ const GOLD := Color("d3a94e")
 const HAIR := Color("21191b")
 
 func _ready() -> void:
+    if _try_v15_human():
+        return
     if _try_v7_character():
         return
     # Fitted torso, layered fabric panels and tapered hem.
@@ -285,3 +289,77 @@ func _animate_v7(movement: float,airborne: bool) -> void:
         rig_animation.speed_scale = clampf(movement/1.45,0.8,1.25)
     else:
         rig_animation.speed_scale = 1.0
+
+# V15 uses a separately generated MakeHuman-based skinned character.
+# Keep the old V7 as a development fallback; CI refuses to ship that fallback.
+func _try_v15_human() -> bool:
+    var path := "res://v15_characters/" + visual_variant + ".glb"
+    if not ResourceLoader.exists(path):
+        return false
+    var packed := load(path) as PackedScene
+    if packed == null:
+        return false
+    var model := packed.instantiate() as Node3D
+    if model == null:
+        return false
+    var animators := model.find_children("*","AnimationPlayer",true,false)
+    var bones := model.find_children("*","Skeleton3D",true,false)
+    if animators.is_empty() or bones.is_empty():
+        model.free()
+        return false
+    var anim := animators[0] as AnimationPlayer
+    var skeleton := bones[0] as Skeleton3D
+    if skeleton.get_bone_count() < 25:
+        model.free()
+        return false
+    var clips: Dictionary = {}
+    for clip in anim.get_animation_list():
+        var name_lower := str(clip).get_file().to_lower()
+        if name_lower in ["idle","walk","run"]:
+            clips[name_lower] = clip
+        elif name_lower == "jump" or name_lower == "airborne":
+            clips["airborne"] = clip
+    for required in ["idle","walk","run","airborne"]:
+        if not clips.has(required):
+            model.free()
+            return false
+    var art = preload("res://v14_art.gd")
+    var bounds: AABB = art.bounds(model,model.transform)
+    if bounds.size.y < 0.1:
+        model.free()
+        return false
+    var wrapper := Node3D.new()
+    wrapper.name = "HumanV15"
+    add_child(wrapper)
+    wrapper.add_child(model)
+    var factor := 1.80 / bounds.size.y
+    wrapper.scale = Vector3.ONE * factor
+    # Godot controller expects the character facing -Z. Infer facing from anatomical left/right.
+    var left := -1
+    var right := -1
+    for i in range(skeleton.get_bone_count()):
+        var n := skeleton.get_bone_name(i).to_lower().replace("_","").replace(":","")
+        if n.ends_with("leftarm") or n.ends_with("leftupperarm"):
+            left = i
+        if n.ends_with("rightarm") or n.ends_with("rightupperarm"):
+            right = i
+    if left >= 0 and right >= 0:
+        var lp := skeleton.to_global(skeleton.get_bone_global_rest(left).origin)
+        var rp := skeleton.to_global(skeleton.get_bone_global_rest(right).origin)
+        if lp.x > rp.x:
+            wrapper.rotation.y = PI
+    else:
+        wrapper.rotation.y = PI
+    var centre := bounds.get_center()
+    var offset := Vector3(-centre.x,-bounds.position.y,-centre.z)*factor
+    wrapper.position = offset.rotated(Vector3.UP,wrapper.rotation.y) + Vector3(0,-0.90,0)
+    rigged_character = model
+    rig_animation = anim
+    rig_clips = clips
+    rig_current = ""
+    for k in ["idle","walk","run"]:
+        var a := anim.get_animation(clips[k])
+        a.loop_mode = Animation.LOOP_LINEAR
+    human_model_loaded = true
+    _animate_v7(0.0,false)
+    return true

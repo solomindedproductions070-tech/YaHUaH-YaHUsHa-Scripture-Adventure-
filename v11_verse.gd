@@ -261,10 +261,11 @@ func _build_world() -> void:
         var p := Vector3(side*rng.randf_range(3.5,15.0),0,rng.randf_range(-18,17))
         if p.distance_to(SPRING)>3.0 and p.distance_to(GUIDE)>3.0:
             Art.place(self,fern_asset,p,rng.randf_range(0.35,0.7),rng.randf()*TAU)
-    # Existing avatar reused as a TEMPORARY representation of Adamah; not a new character asset.
+    # Separate Adamah visual asset (V15).
     guide = Node3D.new()
     guide.position = GUIDE
     guide.set_script(preload("res://character_visual.gd"))
+    guide.set("visual_variant","adamah")
     add_child(guide)
     guide.rotation.y = PI
     _marker(guide,"Adamah • gesprek",Vector3(0,1.35,0))
@@ -496,6 +497,7 @@ func _finish_scene() -> void:
     cinematic = false
     subtitle.text = ""
     role = true
+    player.call("set_character_role","adamah")
     guide.hide()
     player.global_position = GUIDE+Vector3(0,0.35,0)
     player.velocity = Vector3.ZERO
