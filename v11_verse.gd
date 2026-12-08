@@ -1,4 +1,5 @@
 extends Node3D
+const Art = preload("res://v14_art.gd")
 # Isolated playable verse prototype: no modification of V10 chapter saves.
 const VERSE := "Barashyt 2:15"
 const SUMMARY := "YaHUaH plaatst de mens in de tuin om die te bewerken en te bewaren."
@@ -132,9 +133,9 @@ func _build_world() -> void:
     env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color("d9e8ff")
-    env.ambient_light_energy = 0.42
+    env.ambient_light_energy = 0.32
     env.fog_enabled = true
-    env.fog_density = 0.011
+    env.fog_density = 0.006
     env.fog_light_color = Color("c4c9ac")
     env.fog_sky_affect = 0.2
     var world := WorldEnvironment.new()
@@ -143,25 +144,39 @@ func _build_world() -> void:
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-34,-55,0)
     sun.light_color = Color("ffe2b7")
-    sun.light_energy = 1.18
+    sun.light_energy = 1.08
     sun.shadow_enabled = true
     sun.directional_shadow_max_distance = 42
     add_child(sun)
     var ground := _material(Color("77865a"),"res://v6_ground.png")
-    ground.uv1_scale = Vector3(12,12,12)
+    Art.material(ground,"ground")
+    ground.uv1_scale = Vector3(19,19,19)
     var rock := _material(Color("a7a08a"),"res://v5_stone.png")
     var dirt := _material(Color("b5a07c"),"res://v6_path.png")
-    dirt.uv1_scale = Vector3(2,8,1)
+    Art.material(dirt,"path")
+    dirt.uv1_scale = Vector3(2,18,1)
     var bark := _material(Color("795e44"),"res://v5_bark.png")
+    Art.material(rock,"rock")
+    Art.material(bark,"bark")
     var leaf := _material(Color("597b34"))
     _box(Vector3(0,-0.22,0),Vector3(44,0.44,44),ground,true)
     # Low, textured footpath; no repeated raised stepping stones in the main route.
     _box(Vector3(0,0.006,0),Vector3(2.6,0.012,30),dirt)
-    # Visual natural enclosure; player respawns at the outer terrain limit.
+    var rock_asset := Art.model("rocks")
+    var tree_asset := Art.model("tree")
+    var fern_asset := Art.model("fern")
+    var mountains := load("res://v7_mountains.glb") as PackedScene
+    if mountains != null:
+        add_child(mountains.instantiate())
+    # Natural enclosure; reserve rocks if the imported scene is unavailable.
     for i in range(32):
         var a := float(i)*TAU/32.0
         var p := Vector3(cos(a)*20.2,0,sin(a)*20.2)
         var r := rng.randf_range(1.7,3.8)
+        if rock_asset != null and i%3!=0:
+            continue
+        if Art.place(self,rock_asset,p,r*0.85,rng.randf()*TAU):
+            continue
         var n := _sphere(self,p+Vector3(0,0.6,0),Vector3(r,r*0.85,r),rock)
         n.rotation.y = rng.randf_range(0,TAU)
     # Existing detailed crown assets, but in an irregular, taller grove composition.
@@ -171,6 +186,8 @@ func _build_world() -> void:
         var side := -1.0 if i%2==0 else 1.0
         var p := Vector3(side*rng.randf_range(8.0,17.0),0,rng.randf_range(-18,17))
         var s := rng.randf_range(1.15,1.8)
+        if i%3==0 and Art.place(self,tree_asset,p,5.6*s,rng.randf()*TAU):
+            continue
         _branch(p,p+Vector3(0,3.9*s,0),0.29*s,bark)
         for k in range(4):
             var a := float(k)*TAU/4.0+rng.randf()
@@ -211,8 +228,9 @@ func _build_world() -> void:
         plants.append(plant)
         _marker(self,"Plant %d"%(i+1),POINTS[i]+Vector3(0,1.15,0))
     # Small irregular ground-cover meshes combined in one MultiMesh for mobile.
-    var blade := PrismMesh.new()
-    blade.size = Vector3(0.11,0.37,0.08)
+    # Alpha-cutout cards rather than visible triangular grass blocks.
+    var blade := QuadMesh.new()
+    blade.size = Vector2(0.46,0.42)
     var mm := MultiMesh.new()
     mm.transform_format = MultiMesh.TRANSFORM_3D
     mm.use_colors = true
@@ -229,11 +247,20 @@ func _build_world() -> void:
         mm.set_instance_color(i,Color("496832").lerp(Color("91a35b"),rng.randf()))
     var cover_mat := _material(Color.WHITE)
     cover_mat.vertex_color_use_as_albedo = true
+    cover_mat.albedo_texture = load("res://garden_grass.png") as Texture2D
+    cover_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+    cover_mat.alpha_scissor_threshold = 0.42
+    cover_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
     var cover := MultiMeshInstance3D.new()
     cover.multimesh = mm
     cover.material_override = cover_mat
     cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(cover)
+    for i in range(18):
+        var side := -1.0 if i%2==0 else 1.0
+        var p := Vector3(side*rng.randf_range(3.5,15.0),0,rng.randf_range(-18,17))
+        if p.distance_to(SPRING)>3.0 and p.distance_to(GUIDE)>3.0:
+            Art.place(self,fern_asset,p,rng.randf_range(0.35,0.7),rng.randf()*TAU)
     # Existing avatar reused as a TEMPORARY representation of Adamah; not a new character asset.
     guide = Node3D.new()
     guide.position = GUIDE

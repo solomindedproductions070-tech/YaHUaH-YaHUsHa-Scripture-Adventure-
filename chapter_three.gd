@@ -1,4 +1,5 @@
 extends Node3D
+const Art = preload("res://v14_art.gd")
 # Barashyt 3: a separate story level, with explicit interpretive summaries.
 const GOLD := Color("eac778")
 const SAVE := "user://barashyt3_v13.cfg"
@@ -34,6 +35,8 @@ var reading := false
 var tags: Array[Label3D] = []
 var subtitle: Panel
 var subtitle_text: Label
+var film: CanvasLayer
+var film_button: Button
 
 func _ready() -> void:
     rng.seed = 13033
@@ -101,9 +104,9 @@ func _world() -> void:
     e.sky = sky
     e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     e.ambient_light_color = Color("c4d2e0")
-    e.ambient_light_energy = 0.52
+    e.ambient_light_energy = 0.35
     e.fog_enabled = true
-    e.fog_density = 0.012
+    e.fog_density = 0.007
     e.fog_light_color = Color("b8b7a3")
     var w := WorldEnvironment.new()
     w.environment = e
@@ -116,6 +119,7 @@ func _world() -> void:
     sun.directional_shadow_max_distance = 55.0
     add_child(sun)
     var ground := _mat(Color("89916f"),"res://v6_ground.png","res://v11_ground_normal.png")
+    Art.material(ground,"ground")
     ground.vertex_color_use_as_albedo = true
     ground.cull_mode = BaseMaterial3D.CULL_DISABLED
     var st := SurfaceTool.new()
@@ -136,12 +140,18 @@ func _world() -> void:
     var ground_node := _mesh(self,mesh,Vector3.ZERO,ground)
     ground_node.create_trimesh_collision()
     var dirt := _mat(Color("b9a17c"),"res://v6_path.png","res://v11_path_normal.png")
-    dirt.uv1_scale = Vector3(1,10,1)
+    Art.material(dirt,"path")
+    dirt.uv1_scale = Vector3(2,18,1)
     var path := PlaneMesh.new()
     path.size = Vector2(2.7,37)
     _mesh(self,path,Vector3(0,0.015,-1),dirt)
     var bark := _mat(Color("8a7158"),"res://v5_bark.png","res://v11_bark_normal.png")
     var stone := _mat(Color("c0b49a"),"res://v5_stone.png")
+    Art.material(bark,"bark")
+    Art.material(stone,"rock")
+    var tree_asset := Art.model("tree")
+    var fern_asset := Art.model("fern")
+    var rock_asset := Art.model("rocks")
     var crown_a := load("res://v8_crown_1.glb") as PackedScene
     var crown_b := load("res://v8_crown_2.glb") as PackedScene
     for i in range(32):
@@ -150,6 +160,8 @@ func _world() -> void:
         var z := rng.randf_range(-22,22)
         var p := Vector3(x,_height(x,z),z)
         var scale_factor := rng.randf_range(1.1,1.85)
+        if i%4==0 and Art.place(self,tree_asset,p,5.6*scale_factor,rng.randf()*TAU):
+            continue
         _branch(p,p+Vector3(0,4.0*scale_factor,0),0.28*scale_factor,bark)
         var asset: PackedScene = crown_a if i%2==0 else crown_b
         if asset != null:
@@ -159,7 +171,12 @@ func _world() -> void:
                 crown.position = p
                 crown.scale = Vector3.ONE*scale_factor
                 crown.rotation.y = rng.randf()*TAU
-        _rock(p+Vector3(side*0.9,0,1.1),rng.randf_range(0.7,2.1),stone)
+        if i%5!=0 or not Art.place(self,rock_asset,p+Vector3(side*0.9,0,1.1),rng.randf_range(0.7,1.5),rng.randf()*TAU):
+            _rock(p+Vector3(side*0.9,0,1.1),rng.randf_range(0.7,2.1),stone)
+    for i in range(18):
+        var x := (-1.0 if i%2==0 else 1.0)*rng.randf_range(3.5,17)
+        var z := rng.randf_range(-20,20)
+        Art.place(self,fern_asset,Vector3(x,_height(x,z),z),rng.randf_range(0.35,0.7),rng.randf()*TAU)
     var mountains := load("res://v7_mountains.glb") as PackedScene
     if mountains != null:
         var peaks := mountains.instantiate() as Node3D
@@ -250,6 +267,12 @@ func _ui() -> void:
     action = _btn(hud,"Gesprek / Schriftgedeelte",Vector2(12,130),Vector2(326,38),_interact)
     _btn(hud,"Torah • Bescherming",Vector2(12,174),Vector2(160,42),_shield)
     _btn(hud,"Hoofdmenu",Vector2(180,174),Vector2(158,42),_leave)
+    film_button = _btn(hud,"Hoofdstukfilm",Vector2(12,219),Vector2(326,38),_open_film)
+    hud.size.y = 268
+    film_button.hide()
+    film = preload("res://v14_film.gd").new()
+    add_child(film)
+    film.call("configure",self,3,_film_closed)
     panel = Panel.new()
     layer.add_child(panel)
     panel.add_theme_stylebox_override("panel",_style(Color("211a2d")))
@@ -298,11 +321,14 @@ func _refresh() -> void:
     status_label.text = "%d / 3 Schriftgedeelten beleefd"%finished.size()
     for i in range(tags.size()):
         tags[i].text = ("✓ " if finished.has(i) else "%d • "%(i+1))+str(DATA[i][1])
+    film_button.visible = finished.size()==3
+    film_button.disabled = not ResourceLoader.exists("res://films/barashyt_03.ogv")
+    film_button.text = "Film nog niet beschikbaar" if film_button.disabled else "Hoofdstukfilm bekijken"
     if finished.size()==3:
         status_label.text = "Barashyt 3 voltooid • opnieuw lezen blijft mogelijk"
 
 func _process(delta: float) -> void:
-    if panel == null:
+    if panel == null or (film != null and bool(film.get("active"))):
         return
     if cinematic:
         timer += delta
@@ -424,3 +450,15 @@ func _load_progress() -> void:
 func _exit_tree() -> void:
     if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
         DisplayServer.tts_stop()
+
+func _open_film() -> void:
+    if finished.size()!=3 or reading:
+        return
+    if not bool(film.call("open")):
+        prompt.text = "Nog geen goedgekeurde hoofdstukfilm beschikbaar."
+        return
+    _lock(true)
+
+func _film_closed() -> void:
+    _lock(false)
+    _refresh()

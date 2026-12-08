@@ -28,7 +28,7 @@ func _ready() -> void:
     border.add_theme_stylebox_override("panel",style)
     _label("YaHUaH YaHUsHa",Vector2(45,28),Vector2(870,49),38)
     _label("SCRIPTURE ADVENTURE",Vector2(45,79),Vector2(870,35),24)
-    _label("Made by YaHUsHa Minded Productions",Vector2(45,118),Vector2(870,25),14)
+    _label("Made by YaHUsHa Minded Productions • Nature assets: Poly Haven (CC0)",Vector2(45,118),Vector2(870,25),13)
     _btn("Verder met chronologisch verhaal",Vector2(48,158),Vector2(380,49),_resume)
     _btn("Vrije verkenning / hoofdstukken",Vector2(48,217),Vector2(380,49),_toggle_mode)
     _btn("Beleef Barashyt 2:15",Vector2(48,276),Vector2(380,49),_verse)

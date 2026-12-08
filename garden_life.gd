@@ -1,4 +1,5 @@
 extends Node3D
+const Art = preload("res://v14_art.gd")
 # Additional original scenery; does not replace the existing terrain or pickups.
 var birds: Array[Node3D] = []
 var butterflies: Array[Node3D] = []
@@ -21,6 +22,8 @@ func _ready() -> void:
     if ResourceLoader.exists("res://v5_bark.png"):
         bark_material.albedo_texture = load("res://v5_bark.png") as Texture2D
     bark_material.uv1_scale = Vector3(2.0,1.0,1.0)
+    Art.material(bark_material,"bark")
+    Art.material(cliff_material,"rock")
     var env_root := get_parent().get_node_or_null("GardenEnvironment")
     if env_root:
         for child in env_root.get_children():
@@ -41,6 +44,7 @@ func _ready() -> void:
         sun.light_color = Color("fff1dc")
     _landscape_v6(env_root)
     _flowers()
+    _v14_undergrowth()
     _spring()
     _landmarks()
     _fruit()
@@ -322,6 +326,12 @@ func _landscape_v6(env_root: Node) -> void:
     var path_tex := load("res://v6_path.png") as Texture2D
     if ground_tex == null or path_tex == null:
         return
+    var real_ground := Art.texture("ground","diff")
+    var real_path := Art.texture("path","diff")
+    if real_ground != null:
+        ground_tex = real_ground
+    if real_path != null:
+        path_tex = real_path
     var shader := Shader.new()
     shader.code = """shader_type spatial;
 uniform sampler2D ground_tex : source_color, repeat_enable, filter_linear_mipmap;
@@ -341,3 +351,15 @@ void fragment(){vec2 p=wp.xz;float n=n2(p*0.7);float edge=abs(p.x+sin(p.y*0.22)*
             var box := child.mesh as BoxMesh
             if box.size.x > 25.0 and box.size.z > 25.0:
                 child.material_override = material
+
+func _v14_undergrowth() -> void:
+    var fern := Art.model("fern")
+    var rocks := Art.model("rocks")
+    for i in range(14):
+        var side := -1.0 if i%2==0 else 1.0
+        var p := Vector3(side*rng.randf_range(3.2,12.0),0,rng.randf_range(-7,10))
+        if p.distance_to(Vector3(8,0,-7))>3.0 and p.distance_to(Vector3(-9,0,7))>3.5:
+            Art.place(self,fern,p,rng.randf_range(0.35,0.65),rng.randf()*TAU)
+    for i in range(4):
+        var p := Vector3(-12.0+float(i)*7.0,0,13.2)
+        Art.place(self,rocks,p,0.9,rng.randf()*TAU)
