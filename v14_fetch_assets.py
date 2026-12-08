@@ -33,7 +33,11 @@ def leaf(group, formats):
 def texture(slot, asset, target):
     info=catalog(asset)
     for key in ('diff','nor_gl','rough'):
-        meta=leaf(info[key]['1k'],('jpg','png'))
+        api_key={'diff':'Diffuse','nor_gl':'nor_gl','rough':'Rough'}[key]
+        group=info.get(api_key) or info.get(key)
+        if not isinstance(group,dict) or '1k' not in group:
+            raise ValueError(f'{asset}: missing {api_key}/1k; available: {list(info)}')
+        meta=leaf(group['1k'],('png','jpg') if key=='nor_gl' else ('jpg','png'))
         data=file_bytes(meta)
         ext=pathlib.Path(urllib.parse.urlparse(meta['url']).path).suffix.lower()
         if ext not in ('.jpg','.png','.jpeg'): raise ValueError('Unexpected image format')
