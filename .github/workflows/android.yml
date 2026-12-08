@@ -1,40 +1,59 @@
 
-name: Build Scripture Adventure Android APK
+name: Build Scripture Adventure Android APK V14
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
+    timeout-minutes: 30
 
     steps:
-      - name: Download project
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Install Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      - name: Fetch licensed PBR textures and 3D models
+        run: python3 v14_fetch_assets.py
+
       - name: Install Godot 4.4.1
-        shell: bash
         run: |
           set -euxo pipefail
           wget -q https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
           unzip -q Godot_v4.4.1-stable_linux.x86_64.zip
           sudo install -m 755 Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
-          godot --version
+
+      - name: Import and check scripts
+        run: |
+          set -euo pipefail
+          timeout 240s godot --headless --editor --path . --import 2>&1 | tee /tmp/import.log
+          if grep -Ei 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/import.log; then exit 1; fi
+
+      - name: Verify genuine art imports
+        run: |
+          set -euo pipefail
+          timeout 120s godot --headless --path . --script res://verify_v14_art.gd 2>&1 | tee /tmp/art.log
+          grep -q V14_ART_OK /tmp/art.log
+          if grep -Ei 'SCRIPT ERROR|Parse Error|V14_ART_FAIL' /tmp/art.log; then exit 1; fi
+
+      - name: Verify V13 gameplay regression
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME=$(mktemp -d)
+          timeout 120s godot --headless --path . --script res://verify_v13.gd 2>&1 | tee /tmp/game.log
+          grep -q V13_SMOKE_OK /tmp/game.log
+          if grep -Ei 'SCRIPT ERROR|Parse Error|V13_SMOKE_FAIL' /tmp/game.log; then exit 1; fi
 
       - name: Install Android export templates
-        shell: bash
         run: |
           set -euxo pipefail
           wget -q https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz
@@ -42,43 +61,23 @@ jobs:
           unzip -q Godot_v4.4.1-stable_export_templates.tpz
           cp -r templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
 
-      - name: Configure Android SDK
-        shell: bash
+      - name: Android SDK
         run: |
           set -euxo pipefail
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           test -d "$SDK"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Create debug keystore
-        shell: bash
+      - name: Debug signing and Godot Android configuration
         run: |
           set -euxo pipefail
-          mkdir -p "$HOME/.android"
+          mkdir -p "$HOME/.android" "$HOME/.config/godot"
+
           if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair \
-              -keystore "$HOME/.android/debug.keystore" \
-              -alias androiddebugkey \
-              -storepass android \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US" \
-              -noprompt
+            keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" -noprompt
           fi
-
-      - name: Configure Godot Android settings
-        shell: bash
-        timeout-minutes: 2
-        run: |
-          set -euxo pipefail
-          mkdir -p "$HOME/.config/godot"
 
           cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
@@ -91,31 +90,22 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-          test -s "$HOME/.config/godot/editor_settings-4.4.tres"
-
-      - name: Import Godot project
-        shell: bash
-        timeout-minutes: 3
-        run: |
-          timeout 150s godot --headless --editor --path . --import
-
-      - name: Build Android APK
-        shell: bash
-        timeout-minutes: 5
+      - name: Build and verify APK
         run: |
           set -euxo pipefail
           mkdir -p build
-          timeout 240s godot --headless --verbose \
-            --path . \
-            --export-debug "Android" \
-            build/ScriptureAdventure.apk
-          test -s build/ScriptureAdventure.apk
-          ls -lh build/ScriptureAdventure.apk
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+          timeout 300s godot --headless --verbose --path . --export-debug Android build/ScriptureAdventure.apk 2>&1 | tee /tmp/export.log
+
+          if grep -Ei 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/export.log; then exit 1; fi
+
+          test -s build/ScriptureAdventure.apk
+
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/ScriptureAdventure.apk
+
+      - uses: actions/upload-artifact@v4
         with:
-          name: ScriptureAdventure-Android-APK
+          name: ScriptureAdventure-V14-Android-APK
           path: build/ScriptureAdventure.apk
           if-no-files-found: error
           
