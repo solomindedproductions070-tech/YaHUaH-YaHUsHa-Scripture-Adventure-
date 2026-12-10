@@ -717,7 +717,7 @@ func _process(delta: float) -> void:
     gate_action.visible = can_open
     if can_open and not gate_hint_shown:
         _open_gate_quiz()
-    if quiz_solved and not completed and not journal.visible and absf(player.global_position.x)<1.3 and player.global_position.z < -11.3 and player.global_position.z > -13.0:
+    if quiz_solved and not completed and not journal.visible and absf(player.global_position.x)<1.3 and player.global_position.z < -11.3:
         completed = true
         _refresh_ui()
         _save_progress()
