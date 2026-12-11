@@ -14,7 +14,7 @@ manifest=build/"AndroidManifest.xml"
 s=manifest.read_text()
 assert "</application>" in s
 s=s.replace("</application>",'''<meta-data android:name="org.godotengine.plugin.v2.ScriptureProof" android:value="com.godot.game.ScriptureProof" />
-        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.scriptureproof" android:exported="false" android:grantUriPermissions="true">
+        <provider android:name="com.godot.game.ScriptureCaptureProvider" android:authorities="${applicationId}.scriptureproof" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/scripture_capture_paths" />
         </provider>
     </application>''')
@@ -25,6 +25,7 @@ res.mkdir(parents=True,exist_ok=True)
 dst=build/"src/com/godot/game/ScriptureProof.java"
 dst.parent.mkdir(parents=True,exist_ok=True)
 shutil.copyfile(root/"v16_android/ScriptureProof.java",dst)
+(dst.parent/"ScriptureCaptureProvider.java").write_text("package com.godot.game;\npublic final class ScriptureCaptureProvider extends androidx.core.content.FileProvider {}\n")
 gradle=build/"build.gradle"
 gradle.write_text(gradle.read_text()+'\ndependencies { implementation "com.google.mlkit:text-recognition:16.0.1" }\n')
 print("V16_ANDROID_TEMPLATE_OK")
