@@ -915,7 +915,7 @@ func _advance_recap() -> void:
     _save_progress()
     recap_title.text = "BARASHYT %d  |  VOLTOOID" % chapter
     recap_reference.text = "Alle vijf Schriftgedeelten behandeld"
-    recap_text.text = "Je kunt nu terug naar het avontuur en het volgende beschikbare hoofdstuk kiezen.\n\nMade by YaHUsHa Minded Productions"
+    recap_text.text = ("Je kunt nu terug naar het avontuur en Barashyt 2 kiezen." if chapter == 1 else "Je kunt nu terug naar het avontuur en verder verkennen. Barashyt 3 is nog niet beschikbaar.") + "\n\nMade by YaHUsHa Minded Productions"
     recap_finish.text = "Terug • hoofdstuk voltooid"
 
 func _close_recap() -> void:
