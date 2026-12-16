@@ -680,7 +680,7 @@ func _refresh_ui() -> void:
     elif collected == 5:
         message.text = "Alle vijf gevonden! Ga naar de gouden poort."
     else:
-        message.text = "Ontdek de tuin. Vind vijf gouden Schriftrollen."
+        message.text = "Ontdek de schepping. Vind vijf gouden Schriftrollen." if chapter == 1 else "Ontdek de tuin van Adan. Vind vijf gouden Schriftrollen."
     _refresh_journal()
 
 func _refresh_gate() -> void:
