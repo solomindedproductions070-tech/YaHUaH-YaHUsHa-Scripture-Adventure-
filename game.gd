@@ -672,7 +672,7 @@ func _refresh_ui() -> void:
     next_chapter_button.visible = chapter == 1 and completed and recap_seen
     if completed:
         if not recap_seen:
-            message.text = "Hoofdstuk voltooid. Bekijk eerst de gesproken afsluiting."
+            message.text = "Barashyt 1 voltooid. Bekijk eerst de gesproken afsluiting." if chapter == 1 else "Barashyt 2 voltooid. Bekijk eerst de gesproken afsluiting."
         else:
             message.text = "Barashyt 1 voltooid! Kies Volgende level." if chapter == 1 else "Barashyt 2 voltooid! Je kunt verder verkennen."
     elif quiz_solved:
