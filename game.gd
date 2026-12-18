@@ -869,7 +869,7 @@ func _make_recap() -> void:
     recap_title = _fixed_label(recap_panel,"",23,GOLD,Vector2(20,14),Vector2(600,42))
     recap_reference = _fixed_label(recap_panel,"",18,Color("e2ce9b"),Vector2(20,66),Vector2(600,38))
     recap_text = _fixed_label(recap_panel,"",23,Color("fff1ce"),Vector2(30,112),Vector2(580,170))
-    _fixed_label(recap_panel,"Gesproken samenvatting • geen hoofdstukfilm",14,Color("e2ce9b"),Vector2(20,285),Vector2(600,35))
+    _fixed_label(recap_panel,"Gesproken samenvatting / Spoken summary",14,Color("e2ce9b"),Vector2(20,285),Vector2(600,35))
     recap_finish = _fixed_button(recap_panel,"Terug naar avontuur",Vector2(150,337),Vector2(340,48))
     recap_finish.pressed.connect(_close_recap)
     recap_panel.hide()
