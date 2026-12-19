@@ -505,7 +505,7 @@ func _play_scroll(i: int) -> void:
     # Prefer individually recorded narration files if the owner adds them later.
     if narration_mode!=1:
         var recorded_path := ("res://voice_%d.ogg" if chapter == 1 else "res://voice_b2_%d.ogg") % (i+1)
-        if ResourceLoader.exists(recorded_path):
+        if narration_mode == 0 and ResourceLoader.exists(recorded_path):
             var recording := load(recorded_path) as AudioStream
             if recording!=null:
                 voice.stream = recording
