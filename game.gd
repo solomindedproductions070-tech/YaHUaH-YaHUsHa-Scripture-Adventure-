@@ -85,6 +85,7 @@ var narration_ids: PackedStringArray = []
 var narration_status: Label
 var narration_mode := 0
 var narration_config := "user://voice_v5.cfg"
+var saved_narration_id := ""
 var quiz: Panel
 var gate_action: Button
 const QUIZ_SIZE := Vector2(640, 400)
@@ -285,6 +286,7 @@ func _make_journal() -> void:
     var cfg := ConfigFile.new()
     if cfg.load(narration_config)==OK:
         narration_mode = clampi(int(cfg.get_value("voice","mode",0)),0,2)
+        saved_narration_id = str(cfg.get_value("voice","id",""))
     narration_choice.select(narration_mode)
     var stop := _button("Stop audio")
     stop.pressed.connect(_stop_narration)
@@ -458,7 +460,7 @@ func _refresh_voice_choices() -> void:
     if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
         narration_status.text = "Geen systeemstem beschikbaar; offline audio blijft mogelijk."
         return
-    var chosen_id := ""
+    var chosen_id := saved_narration_id
     if narration_mode>=3 and narration_mode-3<narration_ids.size():
         chosen_id = narration_ids[narration_mode-3]
     narration_ids = DisplayServer.tts_get_voices_for_language("nl")
@@ -484,7 +486,9 @@ func _choose_narration(index: int) -> void:
     narration_mode = index
     _stop_narration()
     var cfg := ConfigFile.new()
+    saved_narration_id = narration_ids[index-3] if index>=3 and index-3<narration_ids.size() else ""
     cfg.set_value("voice","mode",index if index<3 else 0)
+    cfg.set_value("voice","id",saved_narration_id)
     cfg.save(narration_config)
 
 func _stop_narration() -> void:
