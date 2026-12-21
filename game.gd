@@ -489,7 +489,10 @@ func _choose_narration(index: int) -> void:
     saved_narration_id = narration_ids[index-3] if index>=3 and index-3<narration_ids.size() else ""
     cfg.set_value("voice","mode",index if index<3 else 0)
     cfg.set_value("voice","id",saved_narration_id)
-    cfg.save(narration_config)
+    var save_error := cfg.save(narration_config)
+    if save_error != OK:
+        narration_status.text = "Stemkeuze kon niet worden opgeslagen. / Voice preference could not be saved."
+        push_warning("Voice preference save failed: %s" % error_string(save_error))
 
 func _stop_narration() -> void:
     if is_instance_valid(voice):
