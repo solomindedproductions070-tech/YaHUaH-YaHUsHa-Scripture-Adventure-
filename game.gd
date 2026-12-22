@@ -466,6 +466,11 @@ func _refresh_voice_choices() -> void:
     narration_ids = DisplayServer.tts_get_voices_for_language("nl")
     while narration_choice.item_count>3:
         narration_choice.remove_item(3)
+    if narration_ids.is_empty():
+        narration_mode = 0 if narration_mode >= 3 else narration_mode
+        narration_choice.select(clampi(narration_mode,0,narration_choice.item_count-1))
+        narration_status.text = "Geen Nederlandse stem beschikbaar; offline audio blijft mogelijk. / No Dutch voice available; offline audio remains available."
+        return
     var names: Dictionary = {}
     for entry in DisplayServer.tts_get_voices():
         var info: Dictionary = entry
