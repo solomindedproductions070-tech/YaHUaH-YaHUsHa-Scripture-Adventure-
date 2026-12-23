@@ -481,7 +481,7 @@ func _refresh_voice_choices() -> void:
         if voice_name.is_empty():
             voice_name = voice_id
         narration_choice.add_item("NL: " + voice_name)
-    if not chosen_id.is_empty():
+    if not chosen_id.is_empty() and (narration_mode == 0 or narration_mode >= 3):
         var idx := narration_ids.find(chosen_id)
         narration_mode = idx+3 if idx>=0 else 0
     narration_choice.select(clampi(narration_mode,0,narration_choice.item_count-1))
