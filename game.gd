@@ -528,7 +528,9 @@ func _play_scroll(i: int) -> void:
                 _refresh_voice_choices()
             if not narration_ids.is_empty():
                 var index := clampi(narration_mode-3,0,narration_ids.size()-1)
-                var spoken: String = str(passages[i]).get_slice(" — ",1)
+                var full_text: String = str(passages[i])
+                var separator := full_text.find(" — ")
+                var spoken: String = full_text.substr(separator + 3) if separator >= 0 else full_text
                 DisplayServer.tts_speak(spoken,narration_ids[index],90,1.0,0.94,i,true)
                 return
     # Always retain the working bundled narration as a fallback.
