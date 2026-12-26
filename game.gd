@@ -902,9 +902,9 @@ func _open_recap() -> void:
 func _render_recap() -> void:
     recap_elapsed = 0.0
     recap_title.text = "BARASHYT %d  |  %d / %d" % [chapter,recap_index+1,passages.size()]
-    recap_reference.text = str(passages[recap_index]).get_slice(" — ",0)
     var full_text: String = str(passages[recap_index])
     var separator := full_text.find(" — ")
+    recap_reference.text = full_text.substr(0, separator) if separator >= 0 else "Barashyt %d" % chapter
     recap_text.text = full_text.substr(separator + 3) if separator >= 0 else full_text
     _play_scroll(recap_index)
 
